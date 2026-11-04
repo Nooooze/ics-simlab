@@ -1,0 +1,39 @@
+# --- IDE (PhpStorm & VS Code) ---
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.sublime-workspace
+
+# --- OS / System-Dateien ---
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# --- Docker & Lokale Daten ---
+/dashboard/data/
+*.sqlite
+*.db
+
+# --- Dependencies & Composer ---
+/vendor/
+
+# --- Environment & Secrets ---
+.env
+.env.local
+*.pem
+
+# --- Logs & Caches ---
+*.log
+cache/
+tmp/
+*.tmp
+*.bak
+
+# --- Projekt-interne Uploads / Build-Reste ---
+uploads/
+public/assets/uploads/*
+!public/assets/uploads/.gitkeep
