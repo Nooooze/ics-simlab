@@ -19,21 +19,23 @@ telemetry (e.g. MQTT/HTTP) and shows normal operation as well as attack scenario
 ## Table of Contents
 
 1. [Prerequisites](#prerequisites)
-2. [Project Structure](#project-structure)
-3. [Installation](#installation)
-4. [Daily Usage](#daily-usage)
-5. [Accessing the Dashboard](#accessing-the-dashboard)
-6. [Backup and Export](#backup-and-export)
+2. [Environment Setup (Windows + WSL2)](#environment-setup-windows--wsl2)
+3. [Project Structure](#project-structure)
+4. [Installation](#installation)
+5. [Daily Usage](#daily-usage)
+6. [Accessing the Dashboard](#accessing-the-dashboard)
+7. [Backup and Export](#backup-and-export)
 
 ---
 
 ## Prerequisites
 
-| Tool                                      | Purpose                                       |
-|-------------------------------------------|-----------------------------------------------|
-| Docker Desktop for Windows (WSL2 backend) | Runs ThingsBoard and PostgreSQL in containers |
-| Git                                       | Version control (GitLab)                      |
-| PHPStorm                                  | Development environment                       |
+| Tool                                                                    | Purpose                                              |
+|-------------------------------------------------------------------------|------------------------------------------------------|
+| Windows 10/11 with WSL2 and an Ubuntu distribution (22.04 or 24.04 LTS) | Linux environtment for all Docker work               |
+| Docker Engine with the Compose plugin, installed inside Ubuntu          | Runs ThingsBoard and PostgreSQL in containers        |
+| Git                                                                     | Version control (GitLab)                             |
+| PHPStorm                                                                | Development environment (opens project via WSL path) |
 
 Verify the installation in PowerShell:
 
@@ -41,6 +43,77 @@ Verify the installation in PowerShell:
 docker --version
 docker compose version
 ```
+
+---
+
+## Environment Setup (Windows + WSL2)
+
+### 1. WSL2 and Ubuntu (Windows PowerShell)
+
+```powershell
+wsl --status
+wsl -l -v
+wsl --install -d Ubuntu
+```
+
+In the Ubuntu terminal, check that systemd is running (Docker's service needs it):
+
+```powershell
+systemctl is-system-running 
+```
+
+If systemd is not available:
+
+```powershell
+echo -e "[boot]\nsystemd=true" | sudo tee /etc/wsl.conf
+# then run "wsl --shutdown" in PowerShell and reopen Ubuntu
+```
+
+### 2. Install Docker Engine in Ubuntu
+
+Follow the official guide, which is authoritative: https://docs.docker.com/engine/install/ubuntu/. In short:
+
+```powershell
+# Remove unofficial packages that may conflict (apt may report that none are installed)
+sudo apt remove $(dpkg --get-selections docker.io docker-compose docker-compose-v2 docker-doc podman-docker containerd runc | cut -f1)
+
+# Add Docker's apt repository
+sudo apt-get update
+sudo apt-get install ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt-get update
+
+# Install Docker
+sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+Verify:
+
+```powershell
+sudo systemctl status docker     # active (running)
+sudo docker run hello-world
+```
+
+Allow your user to run Docker without `sudo`, then restrart the WSL:
+
+```powershell
+sudo usermod -aG docker $USER
+# in PowerShell: wsl --shutdown   – then reopen Ubuntu
+docker version
+docker compose version
+```
+
+### 3. PHPStorm
+
+> Open the project via the WSL path: \\wsl$\Ubuntu\home\<user>\src\<iot-simlab-dashboard>
+> Set the terminal to Ubuntu: Settings → Tools → Terminal → Shell path: wsl.exe
+> If Git causes problems, point PHPStorm to the Git installed in WSL (Settings → Version Control → Git)
 
 ---
 
@@ -70,7 +143,14 @@ iot-simlab-dashboard/
 
 ## Installation
 
-### 1. Configure environment
+### 1. Clone the repository
+
+```powershell
+mkdir -p ~/src && cd ~/src
+git clone <GITLAB-REPOSITORY-URL>
+```
+
+### 2. Configure environment
 
 ```powershell
 copy .env.example .env
@@ -78,7 +158,7 @@ copy .env.example .env
 
 Edit `.env` and set your own values.
 
-### 2. Check the configuration (optional)
+### 3. Check the configuration (optional)
 
 Prints the final, resolved configuration and reports syntax errors:
 
@@ -86,7 +166,7 @@ Prints the final, resolved configuration and reports syntax errors:
 docker compose config
 ```
 
-### 3. Initialize the database (first start only)
+### 4. Initialize the database (first start only)
 
 This creates the database schema and the default accounts. It must be run **once** before the first start.
 The container exits automatically when it is finished.
@@ -100,13 +180,13 @@ docker compose run --rm -e INSTALL_TB=true -e LOAD_DEMO=true thingsboard-ce
 | `INSTALL_TB=true` | Initializes the database schema and loads built-in assets.                                                                                                                                                                        |
 | `LOAD_DEMO=true`  | **With demo data (for learning purpose):** additionally loads a sample tenant account, pre-built dashboards and demo devices. Useful for exploring the platform before deploying to production. Omit it for a clean installation. |
 
-### 4. Start the platform
+### 5. Start the platform
 
 ```powershell
 docker compose up -d
 ```
 
-### 5. Check the status
+### 6. Check the status
 
 ```powershell
 docker compose ps
@@ -173,5 +253,6 @@ All project dashboards are created under the tenant account.
 
 - [ThingsBoard documentation](https://thingsboard.io/docs/)
 - [ThingsBoard CE on Docker (Windows)](https://thingsboard.io/docs/installation/docker-windows/)
+- [Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
 
 ---
