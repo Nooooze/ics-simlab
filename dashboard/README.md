@@ -95,10 +95,10 @@ The container exits automatically when it is finished.
 docker compose run --rm -e INSTALL_TB=true -e LOAD_DEMO=true thingsboard-ce
 ```
 
-| Variable          | Meaning                                                                                                                                                                                                    |
-|-------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `INSTALL_TB=true` | Initializes the database schema and loads built-in assets.                                                                                                                                                 |
-| `LOAD_DEMO=true`  | **With demo data:** additionally loads a sample tenant account, pre-built dashboards and demo devices. Useful for exploring the platform before deploying to production. Omit it for a clean installation. |
+| Variable          | Meaning                                                                                                                                                                                                                           |
+|-------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `INSTALL_TB=true` | Initializes the database schema and loads built-in assets.                                                                                                                                                                        |
+| `LOAD_DEMO=true`  | **With demo data (for learning purpose):** additionally loads a sample tenant account, pre-built dashboards and demo devices. Useful for exploring the platform before deploying to production. Omit it for a clean installation. |
 
 ### 4. Start the platform
 
@@ -143,10 +143,14 @@ Open the ThingsBoard web UI: **http://localhost:8080**
 
 ### Default accounts
 
-| Role                 | Email                      | Password   |
-|----------------------|----------------------------|------------|
-| System administrator | `sysadmin@thingsboard.org` | `sysadmin` |
-| Tenant administrator | `tenant@thingsboard.org`   | `tenant`   |
+| Role                 | Email                      | Password        |
+|----------------------|----------------------------|-----------------|
+| System administrator | `sysadmin@thingsboard.org` | `iotadmin2026`  |
+| Tenant administrator | `tenant@thingsboard.org`   | `iottenant2026` |
+| Customer             | `operator@thingsboard.org` | `iotoperator`   |
+| Customer             | `viewer@thingsboard.org`   | `iotviewer`     |
+
+
 
 
 ### Which account to use
