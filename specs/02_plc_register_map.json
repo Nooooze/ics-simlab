@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "source": "specs/00_PROJECT_MASTER_CONTEXT.md",
+  "register_convention": {
+    "protocol": "Modbus-TCP",
+    "port": 502,
+    "unit_id": 1,
+    "discrete": {
+      "register_type": "holding",
+      "function_codes": ["0x03", "0x06", "0x10"],
+      "indexing": "0-based, sequential per PLC in tag order",
+      "data_type": "uint16",
+      "state_codes": {
+        "1": "Stopped/Closed/Normal/LOW",
+        "2": "Running/Open/Triggered/HIGH"
+      }
+    },
+    "continuous": {
+      "register_type": "input",
+      "read_function_code": "0x04",
+      "start_address": 100,
+      "address_stride": 2,
+      "holding_register_mirror_start": 100,
+      "data_type": "float32",
+      "byte_order": "little-endian (<f)",
+      "word_order": "low word then high word"
+    }
+  },
+  "plcs": {
+    "PLC1": {
+      "tag_count": 6,
+      "tags": [
+        {"tag_id":"P-101","dataset_column":"P101","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":0}},
+        {"tag_id":"P-102","dataset_column":"P102","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":1}},
+        {"tag_id":"MV-101","dataset_column":"MV101","data_type":"uint16","kind":"motorized_valve","unit":"state","initial_value":1,"initial_state":"Closed","initial_alarm":null,"modbus":{"holding_register":2}},
+        {"tag_id":"LIT-101","dataset_column":"LIT101","data_type":"float32","kind":"sensor","unit":"mm","initial_value":520.0,"initial_alarm":null,"modbus":{"input_register":100,"holding_register_mirror":100}},
+        {"tag_id":"FIT-101","dataset_column":"FIT101","data_type":"float32","kind":"sensor","unit":"m3/h","initial_value":0.0,"initial_alarm":"LL","modbus":{"input_register":102,"holding_register_mirror":102}},
+        {"tag_id":"FIT-201","dataset_column":"FIT201","data_type":"float32","kind":"sensor","unit":"m3/h","initial_value":0.0,"initial_alarm":"LL","modbus":{"input_register":104,"holding_register_mirror":104}}
+      ]
+    },
+    "PLC2": {
+      "tag_count": 15,
+      "tags": [
+        {"tag_id":"P-201","dataset_column":"P201","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":0}},
+        {"tag_id":"P-202","dataset_column":"P202","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":1}},
+        {"tag_id":"P-203","dataset_column":"P203","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":2}},
+        {"tag_id":"P-204","dataset_column":"P204","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":3}},
+        {"tag_id":"P-205","dataset_column":"P205","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":4}},
+        {"tag_id":"P-206","dataset_column":"P206","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":5}},
+        {"tag_id":"P-207","dataset_column":"P207","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":6}},
+        {"tag_id":"P-208","dataset_column":"P208","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":7}},
+        {"tag_id":"MV-201","dataset_column":"MV201","data_type":"uint16","kind":"motorized_valve","unit":"state","initial_value":1,"initial_state":"Closed","initial_alarm":null,"modbus":{"holding_register":8}},
+        {"tag_id":"LS-201","dataset_column":"LS201","data_type":"uint16","kind":"level_switch","unit":"state","initial_value":1,"initial_state":"Normal","initial_alarm":null,"modbus":{"holding_register":9}},
+        {"tag_id":"LS-202","dataset_column":"LS202","data_type":"uint16","kind":"level_switch","unit":"state","initial_value":1,"initial_state":"Normal","initial_alarm":null,"modbus":{"holding_register":10}},
+        {"tag_id":"LS-203","dataset_column":"LS203","data_type":"uint16","kind":"level_switch","unit":"state","initial_value":1,"initial_state":"Normal","initial_alarm":null,"modbus":{"holding_register":11}},
+        {"tag_id":"AIT-201","dataset_column":"AIT201","data_type":"float32","kind":"sensor","unit":"uS/cm","initial_value":142.18,"initial_alarm":"L","modbus":{"input_register":100,"holding_register_mirror":100}},
+        {"tag_id":"AIT-202","dataset_column":"AIT202","data_type":"float32","kind":"sensor","unit":"pH","initial_value":7.2,"initial_alarm":"H","modbus":{"input_register":102,"holding_register_mirror":102}},
+        {"tag_id":"AIT-203","dataset_column":"AIT203","data_type":"float32","kind":"sensor","unit":"mV","initial_value":293.59,"initial_alarm":"L","modbus":{"input_register":104,"holding_register_mirror":104}}
+      ]
+    },
+    "PLC3": {
+      "tag_count": 11,
+      "tags": [
+        {"tag_id":"P-301","dataset_column":"P301","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":0}},
+        {"tag_id":"P-302","dataset_column":"P302","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":1}},
+        {"tag_id":"MV-301","dataset_column":"MV301","data_type":"uint16","kind":"motorized_valve","unit":"state","initial_value":1,"initial_state":"Closed","initial_alarm":null,"modbus":{"holding_register":2}},
+        {"tag_id":"MV-302","dataset_column":"MV302","data_type":"uint16","kind":"motorized_valve","unit":"state","initial_value":1,"initial_state":"Closed","initial_alarm":null,"modbus":{"holding_register":3}},
+        {"tag_id":"MV-303","dataset_column":"MV303","data_type":"uint16","kind":"motorized_valve","unit":"state","initial_value":1,"initial_state":"Closed","initial_alarm":null,"modbus":{"holding_register":4}},
+        {"tag_id":"MV-304","dataset_column":"MV304","data_type":"uint16","kind":"motorized_valve","unit":"state","initial_value":1,"initial_state":"Closed","initial_alarm":null,"modbus":{"holding_register":5}},
+        {"tag_id":"PSH-301","dataset_column":"PSH301","data_type":"uint16","kind":"pressure_switch","unit":"state","initial_value":1,"initial_state":"Normal","initial_alarm":null,"modbus":{"holding_register":6}},
+        {"tag_id":"DPSH-301","dataset_column":"DPSH301","data_type":"uint16","kind":"pressure_switch","unit":"state","initial_value":1,"initial_state":"Normal","initial_alarm":null,"modbus":{"holding_register":7}},
+        {"tag_id":"LIT-301","dataset_column":"LIT301","data_type":"float32","kind":"sensor","unit":"mm","initial_value":1012.0,"initial_alarm":"H","modbus":{"input_register":100,"holding_register_mirror":100}},
+        {"tag_id":"FIT-301","dataset_column":"FIT301","data_type":"float32","kind":"sensor","unit":"m3/h","initial_value":0.0,"initial_alarm":null,"modbus":{"input_register":102,"holding_register_mirror":102}},
+        {"tag_id":"DPIT-301","dataset_column":"DPIT301","data_type":"float32","kind":"sensor","unit":"kPa","initial_value":0.95,"initial_alarm":"LL","modbus":{"input_register":104,"holding_register_mirror":104}}
+      ]
+    },
+    "PLC4": {
+      "tag_count": 10,
+      "tags": [
+        {"tag_id":"P-401","dataset_column":"P401","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":0}},
+        {"tag_id":"P-402","dataset_column":"P402","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":1}},
+        {"tag_id":"P-403","dataset_column":"P403","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":2}},
+        {"tag_id":"P-404","dataset_column":"P404","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":3}},
+        {"tag_id":"UV-401","dataset_column":"UV401","data_type":"uint16","kind":"uv_unit","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":4}},
+        {"tag_id":"LS-401","dataset_column":"LS401","data_type":"uint16","kind":"level_switch","unit":"state","initial_value":1,"initial_state":"Normal","initial_alarm":null,"modbus":{"holding_register":5}},
+        {"tag_id":"LIT-401","dataset_column":"LIT401","data_type":"float32","kind":"sensor","unit":"mm","initial_value":1008.0,"initial_alarm":"H","modbus":{"input_register":100,"holding_register_mirror":100}},
+        {"tag_id":"FIT-401","dataset_column":"FIT401","data_type":"float32","kind":"sensor","unit":"m3/h","initial_value":0.0,"initial_alarm":"LL","modbus":{"input_register":102,"holding_register_mirror":102}},
+        {"tag_id":"AIT-401","dataset_column":"AIT401","data_type":"float32","kind":"sensor","unit":"ppm","initial_value":0.17,"initial_alarm":null,"modbus":{"input_register":104,"holding_register_mirror":104}},
+        {"tag_id":"AIT-402","dataset_column":"AIT402","data_type":"float32","kind":"sensor","unit":"mV","initial_value":275.7,"initial_alarm":null,"modbus":{"input_register":106,"holding_register_mirror":106}}
+      ]
+    },
+    "PLC5": {
+      "tag_count": 19,
+      "tags": [
+        {"tag_id":"P-501","dataset_column":"P501","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":0}},
+        {"tag_id":"P-502","dataset_column":"P502","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":1}},
+        {"tag_id":"MV-501","dataset_column":"MV501","data_type":"uint16","kind":"motorized_valve","unit":"state","initial_value":1,"initial_state":"Closed","initial_alarm":null,"modbus":{"holding_register":2}},
+        {"tag_id":"MV-502","dataset_column":"MV502","data_type":"uint16","kind":"motorized_valve","unit":"state","initial_value":1,"initial_state":"Closed","initial_alarm":null,"modbus":{"holding_register":3}},
+        {"tag_id":"MV-503","dataset_column":"MV503","data_type":"uint16","kind":"motorized_valve","unit":"state","initial_value":1,"initial_state":"Closed","initial_alarm":null,"modbus":{"holding_register":4}},
+        {"tag_id":"MV-504","dataset_column":"MV504","data_type":"uint16","kind":"motorized_valve","unit":"state","initial_value":1,"initial_state":"Closed","initial_alarm":null,"modbus":{"holding_register":5}},
+        {"tag_id":"PSL-501","dataset_column":"PSL501","data_type":"uint16","kind":"pressure_switch","unit":"state","initial_value":1,"initial_state":"Normal","initial_alarm":null,"modbus":{"holding_register":6}},
+        {"tag_id":"PSH-501","dataset_column":"PSH501","data_type":"uint16","kind":"pressure_switch","unit":"state","initial_value":1,"initial_state":"Normal","initial_alarm":null,"modbus":{"holding_register":7}},
+        {"tag_id":"AIT-501","dataset_column":"AIT501","data_type":"float32","kind":"sensor","unit":"pH","initial_value":6.89,"initial_alarm":null,"modbus":{"input_register":100,"holding_register_mirror":100}},
+        {"tag_id":"AIT-502","dataset_column":"AIT502","data_type":"float32","kind":"sensor","unit":"mV","initial_value":204.2,"initial_alarm":null,"modbus":{"input_register":102,"holding_register_mirror":102}},
+        {"tag_id":"AIT-503","dataset_column":"AIT503","data_type":"float32","kind":"sensor","unit":"uS/cm","initial_value":264.23,"initial_alarm":"H","modbus":{"input_register":104,"holding_register_mirror":104}},
+        {"tag_id":"AIT-504","dataset_column":"AIT504","data_type":"float32","kind":"sensor","unit":"uS/cm","initial_value":14.27,"initial_alarm":"H","modbus":{"input_register":106,"holding_register_mirror":106}},
+        {"tag_id":"FIT-501","dataset_column":"FIT501","data_type":"float32","kind":"sensor","unit":"m3/h","initial_value":0.0,"initial_alarm":"L","modbus":{"input_register":108,"holding_register_mirror":108}},
+        {"tag_id":"FIT-502","dataset_column":"FIT502","data_type":"float32","kind":"sensor","unit":"m3/h","initial_value":0.0,"initial_alarm":"HH","modbus":{"input_register":110,"holding_register_mirror":110}},
+        {"tag_id":"FIT-503","dataset_column":"FIT503","data_type":"float32","kind":"sensor","unit":"m3/h","initial_value":0.0,"initial_alarm":"HH","modbus":{"input_register":112,"holding_register_mirror":112}},
+        {"tag_id":"FIT-504","dataset_column":"FIT504","data_type":"float32","kind":"sensor","unit":"m3/h","initial_value":0.0,"initial_alarm":"LL","modbus":{"input_register":114,"holding_register_mirror":114}},
+        {"tag_id":"PIT-501","dataset_column":"PIT501","data_type":"float32","kind":"sensor","unit":"kPa","initial_value":2.64,"initial_alarm":"LL","modbus":{"input_register":116,"holding_register_mirror":116}},
+        {"tag_id":"PIT-502","dataset_column":"PIT502","data_type":"float32","kind":"sensor","unit":"kPa","initial_value":0.0,"initial_alarm":"H","modbus":{"input_register":118,"holding_register_mirror":118}},
+        {"tag_id":"PIT-503","dataset_column":"PIT503","data_type":"float32","kind":"sensor","unit":"kPa","initial_value":0.0,"initial_alarm":null,"modbus":{"input_register":120,"holding_register_mirror":120}}
+      ]
+    },
+    "PLC6": {
+      "tag_count": 7,
+      "tags": [
+        {"tag_id":"P-601","dataset_column":"P601","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":0}},
+        {"tag_id":"P-602","dataset_column":"P602","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":1}},
+        {"tag_id":"P-603","dataset_column":"P603","data_type":"uint16","kind":"pump","unit":"state","initial_value":1,"initial_state":"Stopped","initial_alarm":null,"modbus":{"holding_register":2}},
+        {"tag_id":"LS-601","dataset_column":"LS601","data_type":"uint16","kind":"level_switch","unit":"state","initial_value":1,"initial_state":"Normal","initial_alarm":null,"modbus":{"holding_register":3}},
+        {"tag_id":"LS-602","dataset_column":"LS602","data_type":"uint16","kind":"level_switch","unit":"state","initial_value":2,"initial_state":"HIGH","initial_alarm":null,"modbus":{"holding_register":4}},
+        {"tag_id":"LS-603","dataset_column":"LS603","data_type":"uint16","kind":"level_switch","unit":"state","initial_value":2,"initial_state":"LOW","initial_alarm":null,"modbus":{"holding_register":5}},
+        {"tag_id":"FIT-601","dataset_column":"FIT601","data_type":"float32","kind":"sensor","unit":"m3/h","initial_value":0.0,"initial_alarm":"LL","modbus":{"input_register":100,"holding_register_mirror":100}}
+      ]
+    }
+  },
+  "eip_cip_reference_payload": {
+    "response_length_bytes": 125,
+    "offsets": {
+      "LIT-101": {"offset": "0x38", "length": 4, "encoding": "float32 little-endian"},
+      "MV-101": {"offset": "0x3c", "length": 2, "encoding": "uint16 little-endian"},
+      "P-101": {"offset": "0x3e", "length": 2, "encoding": "uint16 little-endian"},
+      "P-102": {"offset": "0x40", "length": 2, "encoding": "uint16 little-endian"}
+    },
+    "figure_11_values": {
+      "LIT-101": 950.23077,
+      "MV-101": 1,
+      "P-101": 2,
+      "P-102": 1
+    }
+  }
+}
