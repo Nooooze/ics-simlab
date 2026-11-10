@@ -15,6 +15,11 @@ The [master context](../../specs/00_PROJECT_MASTER_CONTEXT.md) and specification
 SCADA wireless-client alias, **not** the attacker. The workstation stays at its
 specified simulation address, **192.168.1.250**, on the PCN only.
 
+To walk an audience through this proof live, use the
+[Networking team presentation](../presentation/networking-team.html). Its demo
+slides follow the commands on this page, and its presenter notes explain what
+to say while the proof runs.
+
 ## Run one proof
 
 Prerequisites:

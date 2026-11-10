@@ -104,6 +104,7 @@ finished Group 2 live experiments/IDS are outside the implemented scope. See
 
 | Start here when you need to... | Document |
 |---|---|
+| Present or learn the networking testbed from zero, with a live-demo script | [Networking team presentation](docs/presentation/networking-team.html) (open in a browser; works offline) |
 | Understand zones, containers, and end-to-end data flow | [Architecture and Mermaid diagrams](docs/architecture/overview.md) |
 | Understand the water model and its assumptions | [Process model](docs/architecture/process-model.md) |
 | Look up Modbus/CIP support and authoritative mappings | [Protocol reference](docs/protocols/README.md) |
