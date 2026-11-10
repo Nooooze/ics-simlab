@@ -19,6 +19,8 @@ The HMI address is `192.168.1.100`, TCP source port `49667`. Its PLC1 EtherNet/I
 - Continuous sensors: FC `0x04`, starting at input-register address `100` and increasing by two per `float32` sensor; IEEE-754 little-endian (`<f`). Pack each value with `struct.pack('<f', val)` and split the bytes as `low_word, high_word = struct.unpack('<HH', raw_bytes)`. The same sensor values are mirrored to holding registers starting at `100` for fault injection.
 - State values: `1` = Stopped/Closed/Normal/LOW; `2` = Running/Open/Triggered/HIGH.
 - Per-tag addresses and initial values are in [02_plc_register_map.json](./02_plc_register_map.json).
+- PLC7 has no tags in the supplied register map; its server accepts Modbus
+  connections but returns an illegal-address exception for undefined registers.
 
 ## EtherNet/IP CIP
 
@@ -60,6 +62,17 @@ Reference fields and byte offsets (offsets are from the start of the TCP payload
 
 The Figure 11 response is a reference packet, not the Figure 3 initial state; the register map records the latter.
 
+### Implementation limitation
+
+The published material defines a CIP tag layout only for PLC1. PLC1 implements
+the documented `0x4c` read of class `0xb2`, instance `0x22`, with the Figure 11
+offsets above. PLC2–PLC7 return CIP **Service not supported** (general status
+`0x08`) rather than fabricated tag layouts or instance IDs. CIP write services
+are also unsupported. Full CIP tag addressing for PLC2–PLC7 is not published in
+the supplied SWaT technical documentation and was not fabricated. Modbus-TCP is
+the fully supported register protocol across PLC1–PLC7, within the addresses
+actually present in the register map.
+
 ## Operating modes
 
 ### Physics simulation
@@ -76,31 +89,34 @@ python3 -m src.hil_physics.swat_plant --mode csv-replay --csv-file datasets/swat
 
 ### Live PCAP capture
 
-Run inside the `attacker` or `scada_hmi` container:
+Run inside the `attacker` container. Its `/app/verification` directory is
+mounted to the host's `verification` directory:
 
-```powershell
-tcpdump -i eth0 -nn -s 0 -w verification/swat_baseline_capture.pcap 'tcp port 44818 or tcp port 502'
+```bash
+tcpdump -i eth0 -nn -s 0 -w /app/verification/swat_baseline_capture.pcap 'tcp port 44818 or tcp port 502'
 ```
 
 ### PCAP replay
 
 Replay an existing capture on `eth0`:
 
-```powershell
-python3 -m src.tools.pcap_replayer --mode replay --iface eth0 --pcap verification/swat_baseline_capture.pcap --interval 1.0
+```bash
+python3 -m src.tools.pcap_replayer --mode replay --iface eth0 --pcap /app/verification/swat_baseline_capture.pcap --interval 1.0
 ```
 
 ### CSV-to-PCAP generation
 
 Synthesize an ENIP/CIP PCAP from the CSV dataset:
 
-```powershell
-python3 -m src.tools.pcap_replayer --mode csv-to-pcap --csv-file datasets/swat_sample_normal_and_attack.csv --out-pcap verification/synthesized_swat.pcap
+```bash
+python3 -m src.tools.pcap_replayer --mode csv-to-pcap --csv-file /app/datasets/swat_sample_normal_and_attack.csv --out-pcap /app/verification/synthesized_swat.pcap
 ```
 
 ## Historian REST and live stream
 
 Base address: `http://192.168.1.200:8000`.
+The container deployment also publishes the API on the Docker host at
+`http://127.0.0.1:8000`; the `/ws/live` WebSocket is available there as well.
 
 ### `GET /api/state` response and `WS /ws/live` broadcast
 
@@ -126,6 +142,13 @@ The WebSocket broadcasts this state shape at 1 Hz; `GET /api/state` returns the 
 ```
 
 The example shows the PLC1 tag object shape. The complete PLC/tag catalog and units are in [02_plc_register_map.json](./02_plc_register_map.json). Alarm labels include `LL`, `L`, `H`, and `HH`.
+
+The implementation adds `quality`, `source`, and `observed_at` per tag, plus
+top-level `quality` and `historian_error`. Before the first poll values are
+marked `Uninitialized`; failed polls are marked `Unavailable`, and observations
+older than three seconds are marked `Stale` by default. PLC1's documented CIP
+read is used for its published response fields; the remaining values come from
+Modbus. This distinction preserves network-visible CIP spoofing effects.
 
 ### `POST /api/control`
 
@@ -155,6 +178,11 @@ Response body:
 ```
 
 Historian output is logged at 1 Hz to `logs/swat_live_dataset.csv`.
+`SetActuator` requires Manual mode and writes the actuator through its PLC's
+Modbus server. `Start` enables control, `Stop` disables it and requests
+stopped/closed states over Modbus, and `Reset` also clears the IDS flag and the
+specified `FIT-502` initial HH latch without changing tank volumes. A failed
+stop or write is returned as HTTP 503 rather than reported as successful.
 
 ## Source consistency note
 

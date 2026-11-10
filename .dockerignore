@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!src
+!src/**
+!specs
+!specs/**
+!datasets
+!datasets/swat_sample_normal_and_attack.csv
+!network
+!network/**

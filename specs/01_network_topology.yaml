@@ -30,6 +30,11 @@ primary_container_ips:
   SCADA_HMI: 192.168.1.100
   Historian: 192.168.1.200
 virtual_ip_aliases: []
+simulation_infrastructure:
+  attacker:
+    role: "simulation-only attacker container, not a SWaT-documented device"
+    ip: 192.168.1.250
+    network: pcn
 endpoints:
   - {name: SCADA_HMI, role: E/IP PCN Primary, ip: 192.168.1.100, layer: 2, zone: "A/C", mac: "00:1d:9c:c6:72:e8"}
   - {name: SCADA_Wireless_Client, role: Wireless Client, ip: 192.168.1.101, layer: 2, zone: "A/C"}

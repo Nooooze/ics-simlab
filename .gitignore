@@ -1,0 +1,10 @@
+#Custom reference folders
+/.github
+/.datasets
+
+/.venv/
+__pycache__/
+.pytest_cache/
+/data/
+/logs/
+/verification/
