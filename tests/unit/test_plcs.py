@@ -1,3 +1,5 @@
+"""PLC component tests using local sockets and temporary state."""
+
 from concurrent.futures import ThreadPoolExecutor
 import socket
 import struct

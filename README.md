@@ -1,163 +1,132 @@
-# IoT-SimLab
+# IoT-SimLab: SWaT digital twin
 
-## Codec and reference packet
+IoT-SimLab is a runnable, containerized **digital twin of the iTrust Secure
+Water Treatment (SWaT) testbed**, built for the FH Aachen interdisciplinary
+coursework project *Simulating Industrial Control Systems*. It models the
+six-stage water-treatment process and the industrial network around it.
 
-The shared codec implements low-word-first Modbus float32 conversion and the
-EtherNet/IP CIP reference payloads in `specs/04_protocol_contract.md`. The
-reference request is 54 bytes and the reference response is 125 bytes; the
-response preserves the specified PLC1 tag offsets, including `LIT-101` at
-TCP-payload offset `0x38`.
+The project gives three teams a common, repeatable lab:
 
-Install dependencies with `python -m pip install -r requirements.txt` and run
-the codec checks with `python -m pytest tests/test_phase1_codec.py`.
+| Team | Responsibility |
+|---|---|
+| Group 1 - Networking | Plant simulation, seven simulated PLCs, container networking, SCADA polling, and Historian/API infrastructure |
+| Group 2 - Cybersecurity | Controlled lab experiments, traffic analysis, and countermeasure evaluation using the running twin |
+| Group 3 - Industrial Interface | An operator dashboard consuming live values, alarms, and control APIs |
 
-## Plant simulation and CSV replay
+This repository contains the shared simulation backend and integration
+contracts, **not a finished dashboard or a production industrial deployment**.
 
-The plant and its consumers share a SQLite database. By default it is
-`data/swat_state.sqlite3`; set `SWAT_STATE_DB` or pass `--db` to choose a
-different file. Start either one-second mode from the repository root:
+## What is included
 
-```powershell
-python -m src.hil_physics.swat_plant --mode physics --dt 1.0
-python -m src.hil_physics.swat_plant --mode csv-replay --csv-file datasets/swat_sample_normal_and_attack.csv --interval 1.0
-```
+- A Level 0 HIL-style plant engine: tank mass balance, equipment flows, and
+  either physics simulation or CSV replay at a one-second cadence.
+- PLC1-PLC6 controlling stages P1-P6, plus a PLC7/SIS placeholder without a
+  published tag map.
+- Modbus-TCP servers on port `502`, limited EtherNet/IP CIP compatibility on
+  port `44818`, and real 1 Hz HMI polling over the PCN.
+- A Historian serving all **68 documented tags**, alarm states, data quality,
+  operator commands, a live WebSocket, and one-second CSV logging.
+- **10 containers**: seven PLCs, an HMI, a combined Historian/HIL service, and
+  the PCN-only lab workstation `attacker`. Documented network endpoints are
+  represented with primary addresses and IP aliases.
+- A synthetic sample dataset, offline capture-generation tooling, and
+  component and live-deployment tests.
 
-CSV replay stops at end-of-file unless `--loop` is supplied. It maps the 68
-specified non-hyphenated columns and also recognizes the `.Pv`, `.Status`, and
-`.Alarm` suffixes in CSV exports of the supplied June 2020 workbooks. A partial
-file emits a warning listing missing tags, whose current values are retained.
-Switch alarm text `Active`/`Inactive` maps to the specified `2`/`1` state codes.
+## Run the whole lab
 
-The 300-row sample is **synthetic**, not an exact export or a capture of an
-iTrust dataset. It uses `Timestamp`, the 68 specified dataset columns, and
-`Normal/Attack`; the last 100 rows demonstrate the documented `LIT-101` value
-of `420.0`. Generate it again with:
+Install Docker Desktop in **Linux-container mode**, or Docker Engine on Linux,
+with Docker Compose v2 or newer. Host port `8000` must be free, and the
+specified `192.168.1.0/24` and `192.168.0.0/24` subnets must not overlap your
+host, VPN, or another Docker network. Do not connect this lab to a real plant.
 
-```powershell
-python -m src.hil_physics.sample_data --output datasets/swat_sample_normal_and_attack.csv
-python -m pytest tests/test_phase2_plant.py
-```
-
-The process graph supplies tank mass balance, pump ratings, valve routes, and
-RO split fractions, but no chemical-concentration or pressure equations.
-Consequently analyzer and pressure readings retain their current values in
-physics mode; they can still be supplied by CSV replay. Continuous tank levels
-start from the specified readings; chemical tanks start full; switch-only
-tanks start at their specified high/low threshold or midway between thresholds
-when normal. These are simulation initial-volume assumptions, not measured
-values. P1/P3 transfers require their outlet valves, and backwash requires
-`MV-301`. RO flow requires an open route on each output branch; feed not
-passed into RO and any overflow are outside the modeled storage network.
-No independent flow is invented for the UF drain valves.
-
-## PLC servers
-
-Each PLC can be started with, for example:
+From the repository root, build and start everything with **one command**:
 
 ```powershell
-python -m src.controllers.plc_node --plc-id PLC1
+docker compose up --build -d
 ```
 
-The daemon serves Modbus-TCP on port `502` and EtherNet/IP CIP on port
-`44818`. PLC1 provides the documented CIP read; PLC2–PLC7 and CIP writes
-return an explicit service-not-supported response. All published register
-addresses are accessible through Modbus; PLC7 has no published tag registers.
-In Auto/Start mode the specified interlocks read peer PLCs over Modbus, and
-network read failures stop or close the dependent equipment. UF backwash is
-latched when the specified high differential-pressure threshold is reached;
-the supplied graph does not specify a completion sequence.
+Once polling is established:
 
-## SCADA, historian, and PCAP tools
+- Host API: [http://127.0.0.1:8000/api/state](http://127.0.0.1:8000/api/state)
+- Interactive API documentation:
+  [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- Host WebSocket: `ws://127.0.0.1:8000/ws/live`
+- Inside the PCN: `http://192.168.1.200:8000`
 
-Install development dependencies with
-`python -m pip install -r requirements-dev.txt`. Run the plant and PLC
-processes, then start:
+Check `docker compose ps` for ten running services. A fresh state starts with
+automatic control stopped; use the API's `Start` command with `plant_mode:
+Auto` to enable it. There is no dashboard page at the API root.
 
-```powershell
-python -m src.supervisory.hmi_poller
-python -m src.supervisory.historian
+Stop with `docker compose down`; the named plant-state volume is retained.
+See the [operations runbook](docs/operations/running.md) for readiness checks,
+operator commands, CSV replay, persistence, and troubleshooting.
+
+**The API is unauthenticated and is published only on host loopback. Keep it
+that way.** The privileged lab capabilities are not a production security
+boundary.
+
+## Important limits
+
+| Area | Actual behavior |
+|---|---|
+| CIP packet size | The documented request is **54 bytes** and the PLC1 response is **125 bytes**, measured as TCP payloads. |
+| CIP coverage | Only **PLC1** has a documented CIP tag layout. **No CIP write format exists in the supplied specifications**; unsupported reads/services and writes return service-not-supported. |
+| Lab workstation | The `attacker` container is **PCN-only**, at the separately specified simulation IP `192.168.1.250`; it has no RIO interface or shared-state mount. |
+| Device count | The **65 documented addresses are assigned as primary addresses and aliases on 10 containers**, not 65 independent devices. The attacker IP and Docker infrastructure addresses are additional. |
+| Dataset provenance | The bundled 300-row sample is **synthetic**, not an iTrust recording or an exact export of the source workbooks. |
+| Mininet | The optional Mininet wrapper is **untested in a live Mininet environment**. Docker Compose is the verified deployment path. |
+
+Chemistry and pressure dynamics, a full physical RIO ring, individual ISA99
+gateways/firewalls, vendor PLC firmware, a complete SIS, dashboard UI, and
+finished Group 2 experiments/IDS are outside the implemented scope. See
+[known limitations](docs/known-limitations.md) and the
+[process model](docs/architecture/process-model.md) before interpreting results.
+
+## Documentation by purpose
+
+| Start here when you need to... | Document |
+|---|---|
+| Understand zones, containers, and end-to-end data flow | [Architecture and Mermaid diagrams](docs/architecture/overview.md) |
+| Understand the water model and its assumptions | [Process model](docs/architecture/process-model.md) |
+| Look up Modbus/CIP support and authoritative mappings | [Protocol reference](docs/protocols/README.md) |
+| Integrate REST, WebSocket, alarms, and controls | [Historian API](docs/protocols/historian-api.md) |
+| Run, stop, inspect, or change simulation mode | [Operations runbook](docs/operations/running.md) |
+| Work with CSV inputs and synthetic captures | [Datasets and captures](docs/operations/datasets-and-captures.md) |
+| Take over cybersecurity integration | [Group 2 handover](docs/handovers/group-2-cybersecurity.md) |
+| Build the industrial dashboard | [Group 3 handover](docs/handovers/group-3-dashboard.md) |
+| Extend the implementation and run tests | [Contributor guide](docs/contributing.md) |
+| Find locked project facts | [Authoritative specifications](specs/README.md) |
+
+The [master context](specs/00_PROJECT_MASTER_CONTEXT.md) and specifications
+01-04 are the sole source of truth for addresses, tags, thresholds, protocol
+layouts, and schemas. Documentation explains the implementation; it does not
+invent missing contracts.
+
+## Repository map
+
+```text
+docker-compose.yml     Default whole-lab deployment
+network/               Image, entrypoint, address assignment, optional Mininet
+src/common/            Spec loaders and wire codecs
+src/hil_physics/       Physical state, physics, CSV replay, sample generation
+src/controllers/       Simulated PLC servers and interlocks
+src/supervisory/       HMI poller, Historian, REST/WebSocket API
+src/tools/             Capture-generation and replay utilities
+specs/                 Locked, contributor-facing ground truth
+datasets/              Tracked synthetic sample and provenance
+docs/                  Architecture, protocols, operations, team handovers
+tests/unit/            Self-contained unit/component and repository checks
+tests/integration/     Checks against the running Docker deployment
 ```
 
-In the specified network the historian serves `GET /api/state`,
-`POST /api/control`, and `WS /ws/live` at `192.168.1.200:8000`. The poller
-reads PLC1's documented CIP fields and all remaining fields over Modbus; its
-observations are stored separately from physical values. The response exposes
-per-tag source and quality, and stale or unavailable readings are marked
-explicitly. `SetActuator` requires Manual mode. `Stop` and `Reset` issue
-Modbus stop/close writes; Reset also clears the IDS flag and the documented
-initial `FIT-502` HH latch without resetting tank volumes.
+Generated state, logs, and captures are ignored. Personal build notes, agent
+drafts, original source material, and the old phase checklist live only in the
+gitignored `.dev-context/` folder; a fresh checkout does not need them.
 
-Generate or replay a capture (raw replay requires a suitable interface and
-permissions):
-
-```powershell
-python -m src.tools.pcap_replayer --mode csv-to-pcap --csv-file datasets/swat_sample_normal_and_attack.csv --out-pcap verification/synthesized_swat.pcap
-python -m src.tools.pcap_replayer --mode replay --iface eth0 --pcap verification/synthesized_swat.pcap --interval 1.0
-python -m pytest tests/test_phase4_supervisory.py
-```
-
-The synthetic capture contains the specified PLC1 CIP layout only. Raw frame
-replay does not recreate established TCP sessions.
-
-## Containerized network
-
-Docker Desktop with Linux containers (or Docker Engine on Linux) and Compose
-are required. The specified PCN and RIO subnets must not overlap existing
-Docker or host networks, and host port 8000 must be free. From the repository
-root, build and start the ten containers:
-
-```powershell
-docker compose -f network\docker-compose.yml build plc1
-docker compose -f network\docker-compose.yml up -d --no-build
-docker compose -f network\docker-compose.yml ps
-python -m pytest tests\test_phase5_network.py
-```
-
-The historian and HIL run together; PLCs, the HMI and the historian share a
-Docker-managed SQLite volume. The historian writes
-`logs/swat_live_dataset.csv` on the host. The attack container does not mount
-the state volume. The HIL defaults to physics mode. To switch it to the bundled
-CSV replay, set the following variables in the same shell and recreate the
-historian:
-
-```powershell
-$env:SWAT_PLANT_MODE = "csv-replay"
-$env:SWAT_CSV_FILE = "/app/datasets/swat_sample_normal_and_attack.csv"
-docker compose -f network\docker-compose.yml up -d --no-build historian
-```
-
-The `datasets` directory is mounted read-only at `/app/datasets`, and replay
-loops at 1 Hz. Unset those variables and recreate the historian to return to
-physics mode. The shared state volume persists across container recreation.
-
-The API is available at `http://192.168.1.200:8000` to PCN containers and at
-`http://127.0.0.1:8000` on the Docker host. The WebSocket is `/ws/live`. A
-separate Docker-managed network connects **only** the historian for the
-loopback port publication; its dynamically allocated address is not a SWaT
-endpoint. The historian has no default outbound route. The API has no
-authentication and must not be exposed to untrusted networks.
-
-`pcn_net` and `rio_net` are internal Docker bridges. PLCs have an interface on
-each; the attacker is PCN-only at the separately approved simulation address
-`192.168.1.250`. Docker's internal-network filtering prevents routing from the
-PCN-only attacker into RIO. The 65-address ping test therefore runs from
-dual-homed PLC1 and checks the documented endpoint list, not the total number
-of Docker-assigned addresses. Secondary, wireless, RIO, and VSD addresses are
-IP aliases on the ten containers, not separate device implementations; the
-bridges do not reproduce the physical RIO ring or individual ISA99 gateways.
-The containers have `NET_ADMIN`/`NET_RAW` for lab experiments and are not a
-security boundary suitable for production networks.
-
-For capture and replay, enter the attacker container with
-`docker compose -f network\docker-compose.yml exec attacker bash`. Its PCN
-interface can be identified with `ip -br -4 addr`; `/app/verification` maps to
-the host's `verification` directory. See the protocol contract for the
-capture and replay commands. To stop the deployment while retaining its
-state volume, run `docker compose -f network\docker-compose.yml down`.
-
-An optional `python -m network.mininet_topology` wrapper is provided for Linux
-with Mininet and root privileges. It uses two virtual bridges, not a physical
-RIO ring, and has not been live-tested in this Windows/Docker environment.
+For local development, create a Python environment, install
+[development requirements](requirements-dev.txt), and run
+`python -m pytest -m "not integration"`. After starting Docker Compose,
+`python -m pytest` runs the full suite, including live deployment checks.
 
 
 ## Getting started

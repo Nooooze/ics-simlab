@@ -24,7 +24,7 @@ from src.supervisory.hmi_poller import HMIPoller, PLCAddress
 from src.tools.pcap_replayer import csv_to_pcap, replay_pcap
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = ROOT / "datasets" / "swat_sample_normal_and_attack.csv"
 LOOPBACK = socket.gethostbyname("localhost")
 

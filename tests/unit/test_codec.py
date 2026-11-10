@@ -17,7 +17,7 @@ from src.common.codec import (
 from src.common.specs import load_network_topology, load_register_map, load_tag_catalog
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def reference_packets():

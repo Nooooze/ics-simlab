@@ -2,6 +2,9 @@ name: iot-simlab
 
 x-swat-service: &swat-service
   image: iot-simlab-swat:local
+  build:
+    context: .
+    dockerfile: network/Dockerfile
   init: true
   cap_add:
     - NET_ADMIN
@@ -14,9 +17,6 @@ x-swat-service: &swat-service
 services:
   plc1:
     <<: *swat-service
-    build:
-      context: ..
-      dockerfile: network/Dockerfile
     environment:
       SERVICE_ROLE: PLC1
     networks:
@@ -95,8 +95,8 @@ services:
       SWAT_CSV_FILE: "${SWAT_CSV_FILE:-/app/datasets/swat_sample_normal_and_attack.csv}"
     volumes:
       - swat_state:/app/data
-      - ../logs:/app/logs
-      - ../datasets:/app/datasets:ro
+      - ./logs:/app/logs
+      - ./datasets:/app/datasets:ro
     ports:
       - "127.0.0.1:8000:8000"
     networks:
@@ -108,8 +108,8 @@ services:
     environment:
       SERVICE_ROLE: attacker
     volumes:
-      - ../datasets:/app/datasets:ro
-      - ../verification:/app/verification
+      - ./datasets:/app/datasets:ro
+      - ./verification:/app/verification
     networks:
       pcn_net:
         ipv4_address: 192.168.1.250

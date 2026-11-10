@@ -8,3 +8,6 @@
 !datasets/swat_sample_normal_and_attack.csv
 !network
 !network/**
+**/__pycache__/
+**/*.py[cod]
+.dev-context/

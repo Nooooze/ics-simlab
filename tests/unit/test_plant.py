@@ -13,7 +13,7 @@ from src.hil_physics.state import StateStore
 from src.hil_physics.swat_plant import CsvReplayer, Plant
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = ROOT / "datasets" / "swat_sample_normal_and_attack.csv"
 
 
