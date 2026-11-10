@@ -5,6 +5,7 @@ x-swat-service: &swat-service
   build:
     context: .
     dockerfile: network/Dockerfile
+    target: runtime
   init: true
   cap_add:
     - NET_ADMIN

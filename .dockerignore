@@ -1,5 +1,9 @@
 *
 !requirements.txt
+!requirements-dev.txt
+!pytest.ini
+!tests
+!tests/test_phase6_validation.py
 !src
 !src/**
 !specs

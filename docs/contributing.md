@@ -34,10 +34,12 @@ loopback sockets and launch bounded local server processes.
 |---|---|---|
 | [tests/unit](../tests/unit) | Codec bytes, plant/CSV behavior, PLC components, HMI/API, specs, static Compose configuration, and documentation paths | Development Python dependencies; temporary loopback sockets |
 | [tests/integration](../tests/integration) | Ten running services, 65 endpoint aliases, isolation, live protocol access, API/WebSocket, and container replay smoke tests | Running Docker Compose lab |
+| [tests/test_phase6_validation.py](../tests/test_phase6_validation.py) | Three isolated adversarial/policy fixtures, passive baseline evidence, and replay verification | Isolated cases use temporary storage; two live-evidence cases run inside attacker through the proof runner |
 
-[pytest.ini](../pytest.ini) discovers both suites and adds the repository root
-to Python's import path. Live tests have the registered `integration` marker;
-they are **not silently skipped** when Docker is unavailable.
+[pytest.ini](../pytest.ini) discovers these suites and adds the repository root
+to Python's import path. Live tests have the registered `integration` marker.
+The deployment suite is **not silently skipped** when Docker is unavailable.
+Phase 6 also has the registered `handover` marker.
 
 ```powershell
 python -m pytest -m "not integration"
@@ -46,8 +48,15 @@ python -m pytest tests\integration
 python -m pytest
 ```
 
-The last command runs everything. To focus a change, select the relevant
-feature-named module, for example:
+The last command runs normal host coverage, explicitly skipping the two
+Phase 6 capture-dependent cases unless the proof runner supplies fresh
+evidence and the attacker environment. For complete Phases 1-6 proof, use
+`./prove_handover.sh` from Bash as described in the
+[validation guide](operations/handover-validation.md). It requires all five
+attacker cases to execute without skips; missing expected evidence fails.
+These cases do not perform live interception, actuator writes, or IDS enforcement.
+
+To focus a change, select the relevant feature-named module, for example:
 
 ```powershell
 python -m pytest tests\unit\test_codec.py tests\unit\test_specs.py
@@ -67,6 +76,7 @@ response, 68-tag catalog, and 65-address topology assertions.
 | Network polling | [src/supervisory/hmi_poller.py](../src/supervisory/hmi_poller.py) |
 | Historian, alarms, HTTP/WebSocket, operator controls | [src/supervisory/historian.py](../src/supervisory/historian.py) |
 | Offline capture generation and replay utility | [src/tools/pcap_replayer.py](../src/tools/pcap_replayer.py) |
+| Passive analysis, fixture policy, and handover proof | [src/tools/handover_validation.py](../src/tools/handover_validation.py), [src/tools/handover_proof.py](../src/tools/handover_proof.py) |
 | Deployment and interface setup | [docker-compose.yml](../docker-compose.yml), [network](../network) |
 | Public explanation and integration guidance | [docs](.), with exact contracts in [specs](../specs) |
 

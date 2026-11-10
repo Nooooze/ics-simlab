@@ -72,7 +72,13 @@ See the [process assumptions](architecture/process-model.md) and
 - There is no dashboard UI in this repository. Group 3 builds it against the
   [Historian API](protocols/historian-api.md).
 - There is no implemented IDS/countermeasure pipeline or completed Group 2
-  experiment suite. The `ids_alert` field is state, not a detector.
+  live experiment suite. The `ids_alert` field is state, not a detector.
+  [Phase 6](operations/handover-validation.md) supplies passive evidence and
+  isolated, non-transmitting value/write/policy fixtures, not live interception
+  or blocking. No `--enable-ids-guard` runtime flag exists. Implementing and
+  live-validating the countermeasure belongs to Group 2, not a failed Group 1
+  handover requirement. Fixture `Attack` rows use a separate CSV; the live
+  Historian CSV is not relabelled.
 - The API has no authentication, TLS, or configured browser CORS policy.
   Use a same-origin development proxy for a separate dashboard; do not make
   the backend publicly reachable to bypass browser restrictions.

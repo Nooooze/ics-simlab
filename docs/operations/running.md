@@ -56,6 +56,11 @@ PLC1, the PCN-only attacker's lack of a RIO route, protocol listeners,
 loopback HTTP/WebSocket access, and observation quality. They do not execute
 Group 2 attack scenarios.
 
+For the complete Phases 1-6 handover report, passive ten-second capture, and
+isolated attack-surface fixtures, use the
+[handover proof workflow](handover-validation.md). Live interception and
+countermeasure implementation remain Group 2's work.
+
 ## Start automatic control
 
 A fresh state is in Auto mode with automatic control stopped. Enable it via:

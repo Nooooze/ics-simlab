@@ -4,9 +4,10 @@
 
 A runnable SWaT simulation backend with real PCN polling traffic, documented
 protocol mappings, a distinct lab workstation, a synthetic sample, and
-observable state/quality. Group 2 owns its approved experiment plans,
-countermeasures, and evaluation; those completed scenarios and an IDS are
-**not** included here.
+observable state/quality. Phase 6 adds passive live evidence and isolated,
+non-transmitting attack-surface fixtures. Group 2 owns its approved live
+experiment plans, countermeasures, and evaluation; a completed live experiment
+suite and an IDS are **not** included here.
 
 Start with the [main README](../../README.md),
 [architecture diagrams](../architecture/overview.md),
@@ -32,6 +33,34 @@ The acceptance checks verify ten running containers, all 65 documented
 addresses from **dual-homed PLC1**, PLC protocol listeners, PCN-only attacker
 isolation, and host HTTP/WebSocket observations. Use the
 [runbook](../operations/running.md) for mode selection, logs, and persistence.
+
+## Automated handover proof
+
+With the same host development environment, run from Bash (Git Bash on Windows):
+
+```bash
+./prove_handover.sh
+```
+
+See the [validation guide](../operations/handover-validation.md) for prerequisites,
+per-test scope, evidence paths, and recovery. The runner captures ten seconds
+at the HMI, probes all 65 aliases from PLC1, and runs all five Phase 6 checks
+from the attacker at **192.168.1.250**. `192.168.1.101` remains the SCADA
+wireless-client alias. Existing plant containers/mode are preserved; only the
+attacker temporarily uses a validation image before being restored.
+
+The IDS/anomaly-guard countermeasure is Group 2's deliverable, not Group 1's
+(Networking). This handover proves the network, protocol mapping, and
+attack-surface fixtures are in place and correct; implementing and
+live-validating the countermeasure itself is intentionally left for Group 2
+to build using this testbed.
+
+There is no `--enable-ids-guard` runtime flag. Value modification and HH Modbus
+writes use isolated fixtures, not a live interception harness or live plant
+writes. The offline MAC/IP and 15 mm/s policy oracle logs two fixture `Attack`
+rows separately; it never relabels the live Historian CSV. Dataset replay uses
+a temporary localhost pipeline, and baseline replay proves byte-accurate
+content, not a live interactive TCP session.
 
 ## Network and measurement surfaces
 

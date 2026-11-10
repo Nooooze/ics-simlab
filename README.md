@@ -29,8 +29,8 @@ contracts, **not a finished dashboard or a production industrial deployment**.
 - **10 containers**: seven PLCs, an HMI, a combined Historian/HIL service, and
   the PCN-only lab workstation `attacker`. Documented network endpoints are
   represented with primary addresses and IP aliases.
-- A synthetic sample dataset, offline capture-generation tooling, and
-  component and live-deployment tests.
+- A synthetic sample dataset, offline capture-generation tooling, component
+  and live-deployment tests, and a passive handover proof with isolated fixtures.
 
 ## Run the whole lab
 
@@ -65,6 +65,24 @@ operator commands, CSV replay, persistence, and troubleshooting.
 that way.** The privileged lab capabilities are not a production security
 boundary.
 
+## Prove the handover
+
+Install the [development dependencies](docs/contributing.md#local-python-environment),
+then run from Bash (Git Bash on Windows):
+
+```bash
+./prove_handover.sh
+```
+
+The runner checks Phases 1-6, captures ten seconds of HMI/PLC1 traffic, and
+writes `verification/handover_proof_report.md` and the baseline PCAP.
+Phase 6 runs in the PCN-only attacker at `192.168.1.250`. The
+[validation guide](docs/operations/handover-validation.md) explains the
+65-address/68-tag evidence, temporary validation image, and replay checks.
+Adversarial scenarios are **isolated, non-transmitting fixtures**, not live
+interception or unauthorized writes. Implementing and live-validating IDS
+countermeasures remains Group 2's deliverable.
+
 ## Important limits
 
 | Area | Actual behavior |
@@ -78,7 +96,7 @@ boundary.
 
 Chemistry and pressure dynamics, a full physical RIO ring, individual ISA99
 gateways/firewalls, vendor PLC firmware, a complete SIS, dashboard UI, and
-finished Group 2 experiments/IDS are outside the implemented scope. See
+finished Group 2 live experiments/IDS are outside the implemented scope. See
 [known limitations](docs/known-limitations.md) and the
 [process model](docs/architecture/process-model.md) before interpreting results.
 
@@ -92,6 +110,7 @@ finished Group 2 experiments/IDS are outside the implemented scope. See
 | Integrate REST, WebSocket, alarms, and controls | [Historian API](docs/protocols/historian-api.md) |
 | Run, stop, inspect, or change simulation mode | [Operations runbook](docs/operations/running.md) |
 | Work with CSV inputs and synthetic captures | [Datasets and captures](docs/operations/datasets-and-captures.md) |
+| Produce the Phases 1-6 handover proof | [Handover validation](docs/operations/handover-validation.md) |
 | Take over cybersecurity integration | [Group 2 handover](docs/handovers/group-2-cybersecurity.md) |
 | Build the industrial dashboard | [Group 3 handover](docs/handovers/group-3-dashboard.md) |
 | Extend the implementation and run tests | [Contributor guide](docs/contributing.md) |
@@ -117,6 +136,7 @@ datasets/              Tracked synthetic sample and provenance
 docs/                  Architecture, protocols, operations, team handovers
 tests/unit/            Self-contained unit/component and repository checks
 tests/integration/     Checks against the running Docker deployment
+tests/test_phase6_validation.py  Attacker handover checks and isolated fixtures
 ```
 
 Generated state, logs, and captures are ignored. Personal build notes, agent

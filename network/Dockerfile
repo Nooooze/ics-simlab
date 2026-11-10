@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim AS runtime
 
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -14,3 +14,9 @@ RUN sed -i 's/\r$//' /app/network/entrypoint.sh && chmod +x /app/network/entrypo
 ENV PYTHONUNBUFFERED=1
 ENV SWAT_STATE_DB=/app/data/swat_state.sqlite3
 ENTRYPOINT ["/app/network/entrypoint.sh"]
+
+FROM runtime AS validation
+COPY requirements-dev.txt /app/requirements-dev.txt
+RUN python -m pip install --no-cache-dir -r /app/requirements-dev.txt
+COPY pytest.ini /app/pytest.ini
+COPY tests/test_phase6_validation.py /app/tests/test_phase6_validation.py

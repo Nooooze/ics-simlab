@@ -47,6 +47,7 @@ def test_compose_builds_from_the_repository_root_and_preserves_bind_mounts():
     compose = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
     for service in compose["services"].values():
         build = service["build"]
+        assert build["target"] == "runtime"
         context = (COMPOSE.parent / build["context"]).resolve()
         assert context == ROOT
         assert (context / build["dockerfile"]).is_file()
