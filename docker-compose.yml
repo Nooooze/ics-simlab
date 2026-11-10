@@ -1,0 +1,137 @@
+name: iot-simlab
+
+x-swat-service: &swat-service
+  image: iot-simlab-swat:local
+  build:
+    context: .
+    dockerfile: network/Dockerfile
+    target: runtime
+  init: true
+  cap_add:
+    - NET_ADMIN
+    - NET_RAW
+  sysctls:
+    net.ipv4.ip_forward: "1"
+  volumes:
+    - swat_state:/app/data
+
+services:
+  plc1:
+    <<: *swat-service
+    environment:
+      SERVICE_ROLE: PLC1
+    networks:
+      pcn_net:
+        ipv4_address: 192.168.1.10
+        mac_address: "00:1d:9c:c8:bd:e7"
+      rio_net:
+        ipv4_address: 192.168.0.10
+  plc2:
+    <<: *swat-service
+    environment:
+      SERVICE_ROLE: PLC2
+    networks:
+      pcn_net:
+        ipv4_address: 192.168.1.20
+      rio_net:
+        ipv4_address: 192.168.0.20
+  plc3:
+    <<: *swat-service
+    environment:
+      SERVICE_ROLE: PLC3
+    networks:
+      pcn_net:
+        ipv4_address: 192.168.1.30
+      rio_net:
+        ipv4_address: 192.168.0.30
+  plc4:
+    <<: *swat-service
+    environment:
+      SERVICE_ROLE: PLC4
+    networks:
+      pcn_net:
+        ipv4_address: 192.168.1.40
+      rio_net:
+        ipv4_address: 192.168.0.40
+  plc5:
+    <<: *swat-service
+    environment:
+      SERVICE_ROLE: PLC5
+    networks:
+      pcn_net:
+        ipv4_address: 192.168.1.50
+      rio_net:
+        ipv4_address: 192.168.0.50
+  plc6:
+    <<: *swat-service
+    environment:
+      SERVICE_ROLE: PLC6
+    networks:
+      pcn_net:
+        ipv4_address: 192.168.1.60
+      rio_net:
+        ipv4_address: 192.168.0.60
+  plc7:
+    <<: *swat-service
+    environment:
+      SERVICE_ROLE: PLC7
+    networks:
+      pcn_net:
+        ipv4_address: 192.168.1.70
+      rio_net:
+        ipv4_address: 192.168.0.70
+  scada_hmi:
+    <<: *swat-service
+    environment:
+      SERVICE_ROLE: SCADA_HMI
+    networks:
+      pcn_net:
+        ipv4_address: 192.168.1.100
+        mac_address: "00:1d:9c:c6:72:e8"
+  historian:
+    <<: *swat-service
+    environment:
+      SERVICE_ROLE: Historian
+      SWAT_PLANT_MODE: "${SWAT_PLANT_MODE:-physics}"
+      SWAT_CSV_FILE: "${SWAT_CSV_FILE:-/app/datasets/swat_sample_normal_and_attack.csv}"
+    volumes:
+      - swat_state:/app/data
+      - ./logs:/app/logs
+      - ./datasets:/app/datasets:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks:
+      pcn_net:
+        ipv4_address: 192.168.1.200
+      host_access: {}
+  attacker:
+    <<: *swat-service
+    environment:
+      SERVICE_ROLE: attacker
+    volumes:
+      - ./datasets:/app/datasets:ro
+      - ./verification:/app/verification
+    networks:
+      pcn_net:
+        ipv4_address: 192.168.1.250
+
+networks:
+  pcn_net:
+    name: pcn_net
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 192.168.1.0/24
+  rio_net:
+    name: rio_net
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 192.168.0.0/24
+  host_access:
+    driver: bridge
+
+volumes:
+  swat_state:

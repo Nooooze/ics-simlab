@@ -1,0 +1,103 @@
+schema_version: 1
+source: specs/00_PROJECT_MASTER_CONTEXT.md
+address_count: 65
+networks:
+  pcn:
+    cidr: 192.168.1.0/24
+    layer: 1
+    zone: A
+    topology: star
+  rio:
+    cidr: 192.168.0.0/24
+    layer: 0
+    zone: A
+    topology: ring
+isa99:
+  layers:
+    "0": {name: Process, network: rio, zone: A}
+    "1": {name: Plant Control Network, network: pcn, zone: A}
+    "2": {name: Supervisory Control, network: pcn, zone: "A/C"}
+    "3": {name: Operation Management, network: pcn, zone: C}
+    "3.5": {name: DMZ, network: pcn, zone: B}
+primary_container_ips:
+  PLC1: 192.168.1.10
+  PLC2: 192.168.1.20
+  PLC3: 192.168.1.30
+  PLC4: 192.168.1.40
+  PLC5: 192.168.1.50
+  PLC6: 192.168.1.60
+  PLC7: 192.168.1.70
+  SCADA_HMI: 192.168.1.100
+  Historian: 192.168.1.200
+virtual_ip_aliases: []
+simulation_infrastructure:
+  attacker:
+    role: "simulation-only attacker container, not a SWaT-documented device"
+    ip: 192.168.1.250
+    network: pcn
+endpoints:
+  - {name: SCADA_HMI, role: E/IP PCN Primary, ip: 192.168.1.100, layer: 2, zone: "A/C", mac: "00:1d:9c:c6:72:e8"}
+  - {name: SCADA_Wireless_Client, role: Wireless Client, ip: 192.168.1.101, layer: 2, zone: "A/C"}
+  - {name: Firewall, role: Firewall, ip: 192.168.1.102, layer: "3.5", zone: B}
+  - {name: PCN_AP, role: PCN AP, ip: 192.168.1.103, layer: 1, zone: A}
+  - {name: DMZ_AP, role: DMZ AP, ip: 192.168.1.104, layer: "3.5", zone: B}
+  - {name: Historian, role: Historian, ip: 192.168.1.200, layer: 3, zone: C}
+  - {name: Engineering_Workstation, role: Engineering Workstation, ip: 192.168.1.201, layer: 3, zone: C}
+  - {name: PLC1_PCN_Primary, role: PCN Primary, ip: 192.168.1.10, layer: 1, zone: A, mac: "00:1d:9c:c8:bd:e7"}
+  - {name: PLC1_PCN_Secondary, role: PCN Secondary, ip: 192.168.1.11, layer: 1, zone: A}
+  - {name: PLC1_Wireless_Client, role: Wireless Client, ip: 192.168.1.12, layer: 1, zone: A}
+  - {name: PLC1_RIO_Primary, role: RIO Primary, ip: 192.168.0.10, layer: 0, zone: A}
+  - {name: PLC1_RIO_Secondary, role: RIO Secondary, ip: 192.168.0.11, layer: 0, zone: A}
+  - {name: PLC1_RIO_Adaptor, role: RIO Adaptor, ip: 192.168.0.12, layer: 0, zone: A}
+  - {name: PLC1_RIO_AP, role: RIO AP, ip: 192.168.0.14, layer: 0, zone: A}
+  - {name: PLC1_Wireless_Adaptor, role: Wireless Adaptor, ip: 192.168.0.15, layer: 0, zone: A}
+  - {name: PLC2_PCN_Primary, role: PCN Primary, ip: 192.168.1.20, layer: 1, zone: A}
+  - {name: PLC2_PCN_Secondary, role: PCN Secondary, ip: 192.168.1.21, layer: 1, zone: A}
+  - {name: PLC2_Wireless_Client, role: Wireless Client, ip: 192.168.1.22, layer: 1, zone: A}
+  - {name: PLC2_RIO_Primary, role: RIO Primary, ip: 192.168.0.20, layer: 0, zone: A}
+  - {name: PLC2_RIO_Secondary, role: RIO Secondary, ip: 192.168.0.21, layer: 0, zone: A}
+  - {name: PLC2_RIO_Adaptor, role: RIO Adaptor, ip: 192.168.0.22, layer: 0, zone: A}
+  - {name: PLC2_RIO_AP, role: RIO AP, ip: 192.168.0.24, layer: 0, zone: A}
+  - {name: PLC2_Wireless_Adaptor, role: Wireless Adaptor, ip: 192.168.0.25, layer: 0, zone: A}
+  - {name: PLC3_PCN_Primary, role: PCN Primary, ip: 192.168.1.30, layer: 1, zone: A}
+  - {name: PLC3_PCN_Secondary, role: PCN Secondary, ip: 192.168.1.31, layer: 1, zone: A}
+  - {name: PLC3_Wireless_Client, role: Wireless Client, ip: 192.168.1.32, layer: 1, zone: A}
+  - {name: PLC3_RIO_Primary, role: RIO Primary, ip: 192.168.0.30, layer: 0, zone: A}
+  - {name: PLC3_RIO_Secondary, role: RIO Secondary, ip: 192.168.0.31, layer: 0, zone: A}
+  - {name: PLC3_RIO_Adaptor, role: RIO Adaptor, ip: 192.168.0.32, layer: 0, zone: A}
+  - {name: PLC3_RIO_AP, role: RIO AP, ip: 192.168.0.34, layer: 0, zone: A}
+  - {name: PLC3_Wireless_Adaptor, role: Wireless Adaptor, ip: 192.168.0.35, layer: 0, zone: A}
+  - {name: PLC4_PCN_Primary, role: PCN Primary, ip: 192.168.1.40, layer: 1, zone: A}
+  - {name: PLC4_PCN_Secondary, role: PCN Secondary, ip: 192.168.1.41, layer: 1, zone: A}
+  - {name: PLC4_Wireless_Client, role: Wireless Client, ip: 192.168.1.42, layer: 1, zone: A}
+  - {name: PLC4_RIO_Primary, role: RIO Primary, ip: 192.168.0.40, layer: 0, zone: A}
+  - {name: PLC4_RIO_Secondary, role: RIO Secondary, ip: 192.168.0.41, layer: 0, zone: A}
+  - {name: PLC4_RIO_Adaptor, role: RIO Adaptor, ip: 192.168.0.42, layer: 0, zone: A}
+  - {name: PLC4_RIO_AP, role: RIO AP, ip: 192.168.0.44, layer: 0, zone: A}
+  - {name: PLC4_Wireless_Adaptor, role: Wireless Adaptor, ip: 192.168.0.45, layer: 0, zone: A}
+  - {name: PLC5_PCN_Primary, role: PCN Primary, ip: 192.168.1.50, layer: 1, zone: A}
+  - {name: PLC5_PCN_Secondary, role: PCN Secondary, ip: 192.168.1.51, layer: 1, zone: A}
+  - {name: PLC5_Wireless_Client, role: Wireless Client, ip: 192.168.1.52, layer: 1, zone: A}
+  - {name: PLC5_RIO_Primary, role: RIO Primary, ip: 192.168.0.50, layer: 0, zone: A}
+  - {name: PLC5_RIO_Secondary, role: RIO Secondary, ip: 192.168.0.51, layer: 0, zone: A}
+  - {name: PLC5_RIO_Adaptor, role: RIO Adaptor, ip: 192.168.0.52, layer: 0, zone: A}
+  - {name: PLC5_RIO_AP, role: RIO AP, ip: 192.168.0.54, layer: 0, zone: A}
+  - {name: PLC5_Wireless_Adaptor, role: Wireless Adaptor, ip: 192.168.0.55, layer: 0, zone: A}
+  - {name: PLC5_ETAP_VSD1, role: ETAP (VSD1), ip: 192.168.0.56, layer: 0, zone: A}
+  - {name: PLC5_VSD1, role: VSD1, ip: 192.168.0.57, layer: 0, zone: A}
+  - {name: PLC5_ETAP_VSD2, role: ETAP (VSD2), ip: 192.168.0.58, layer: 0, zone: A}
+  - {name: PLC5_VSD2, role: VSD2, ip: 192.168.0.59, layer: 0, zone: A}
+  - {name: PLC6_PCN_Primary, role: PCN Primary, ip: 192.168.1.60, layer: 1, zone: A}
+  - {name: PLC6_PCN_Secondary, role: PCN Secondary, ip: 192.168.1.61, layer: 1, zone: A}
+  - {name: PLC6_Wireless_Client, role: Wireless Client, ip: 192.168.1.62, layer: 1, zone: A}
+  - {name: PLC6_RIO_Primary, role: RIO Primary, ip: 192.168.0.60, layer: 0, zone: A}
+  - {name: PLC6_RIO_Secondary, role: RIO Secondary, ip: 192.168.0.61, layer: 0, zone: A}
+  - {name: PLC6_RIO_Adaptor, role: RIO Adaptor, ip: 192.168.0.62, layer: 0, zone: A}
+  - {name: PLC6_RIO_AP, role: RIO AP, ip: 192.168.0.64, layer: 0, zone: A}
+  - {name: PLC6_Wireless_Adaptor, role: Wireless Adaptor, ip: 192.168.0.65, layer: 0, zone: A}
+  - {name: PLC7_PCN_Primary, role: PCN Primary, ip: 192.168.1.70, layer: 1, zone: A}
+  - {name: PLC7_Wireless_Client, role: Wireless Client, ip: 192.168.1.72, layer: 1, zone: A}
+  - {name: PLC7_RIO_Primary, role: RIO Primary, ip: 192.168.0.70, layer: 0, zone: A}
+  - {name: PLC7_RIO_Adaptor, role: RIO Adaptor, ip: 192.168.0.72, layer: 0, zone: A}
+  - {name: PLC7_RIO_AP, role: RIO AP, ip: 192.168.0.74, layer: 0, zone: A}
+  - {name: PLC7_Wireless_Adaptor, role: Wireless Adaptor, ip: 192.168.0.75, layer: 0, zone: A}

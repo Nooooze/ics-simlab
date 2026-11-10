@@ -1,0 +1,14 @@
+# Personal development context, source material, and agent drafts
+/.dev-context/
+
+# Python environments and caches
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Generated runtime state and experiment output
+/data/
+/logs/
+/verification/
+/datasets/local/

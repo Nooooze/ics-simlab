@@ -1,0 +1,5 @@
+services:
+  attacker:
+    image: iot-simlab-swat-validation:local
+    build:
+      target: validation

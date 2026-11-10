@@ -1,0 +1,147 @@
+schema_version: 1
+source: specs/00_PROJECT_MASTER_CONTEXT.md
+time_step_seconds: 1.0
+volumetric_flow_unit: m3/h
+storage_tanks:
+  T-101: {service: Raw Water Tank, capacity_l: 1800, diameter_m: 1.38, height_mm: 1360, level_tag: LIT-101, level_range_mm: [0, 6000]}
+  T-201: {service: NaCl Tank, capacity_l: 250, height_mm: 800, level_switch: LS-201, low_alarm_l: 50}
+  T-202: {service: HCl Tank, capacity_l: 250, height_mm: 800, carboy_l: 25, chemical_concentration: "9% HCl", level_switch: LS-202, low_alarm_l: 50}
+  T-203: {service: NaOCl Tank, capacity_l: 250, height_mm: 800, level_switch: LS-203, low_alarm_l: 50}
+  T-301: {service: UF Feedwater Tank, capacity_l: 1800, diameter_m: 1.38, height_mm: 1360, level_tag: LIT-301}
+  T-401: {service: RO Feedwater Tank, capacity_l: 1800, diameter_m: 1.38, height_mm: 1360, level_tag: LIT-401}
+  T-402: {service: NaHSO3 Tank, capacity_l: 250, height_mm: 800, carboy_l: 25, chemical_concentration: "10% NaHSO3", level_switch: LS-401, low_alarm_l: 50}
+  T-601: {service: RO Permeate Tank, capacity_l: 1200, diameter_m: 1.16, height_mm: 1240, level_switch: LS-601, low_mm: 250, high_mm: 1000}
+  T-602: {service: UF Backwash Tank, capacity_l: 1200, diameter_m: 1.16, height_mm: 1240, level_switch: LS-602, low_mm: 250, high_mm: 1000}
+  T-603: {service: CIP Tank, capacity_l: 550, height_mm: 900, level_switch: LS-603, low_mm: 100, high_mm: 800}
+inline_vessels:
+  UF-301: {type: UF membrane, model: Toray HFU-2020, storage_volume_l: 0, rated_flow_m3_h: 2.5}
+  UV-401: {type: UV dechlorinator, model: Aquafine Optima 200, storage_volume_l: 0, rated_flow_m3_h: 2.3}
+  Filter-501: {type: cartridge filter, model: Graver, storage_volume_l: 0, rated_flow_gpm: 28}
+  RO-501: {type: RO vessel, model: Pentair Codeline 40S30, stage: 1, storage_volume_l: 0}
+  RO-502: {type: RO vessel, model: Pentair Codeline 40S30, stage: 1, storage_volume_l: 0}
+  RO-503: {type: RO vessel, model: Pentair Codeline 40S30, stage: 2, storage_volume_l: 0}
+pumps:
+  P-101: {stage: P1, nominal_flow: 2.5, flow_unit: m3/h, duty: true}
+  P-102: {stage: P1, nominal_flow: 2.5, flow_unit: m3/h, duty: false}
+  P-201: {stage: P2, service: NaCl dosing, nominal_flow: 50, flow_unit: L/h}
+  P-202: {stage: P2, service: NaCl dosing, nominal_flow: 50, flow_unit: L/h}
+  P-203: {stage: P2, service: HCl dosing, nominal_flow: 0.78, flow_unit: L/h}
+  P-204: {stage: P2, service: HCl dosing, nominal_flow: 0.78, flow_unit: L/h}
+  P-205: {stage: P2, service: NaOCl FAC dosing, nominal_flow: 0.78, flow_unit: L/h}
+  P-206: {stage: P2, service: NaOCl FAC dosing, nominal_flow: 0.78, flow_unit: L/h}
+  P-207: {stage: P2, service: NaOCl UF cleaning, nominal_flow: 65, flow_unit: L/h}
+  P-208: {stage: P2, service: NaOCl UF cleaning, nominal_flow: 65, flow_unit: L/h}
+  P-301: {stage: P3, nominal_flow: 2.5, flow_unit: m3/h}
+  P-302: {stage: P3, nominal_flow: 2.5, flow_unit: m3/h}
+  P-401: {stage: P4, nominal_flow: 2.5, flow_unit: m3/h}
+  P-402: {stage: P4, nominal_flow: 2.5, flow_unit: m3/h}
+  P-403: {stage: P4, service: NaHSO3 dosing, nominal_flow: 0.78, flow_unit: L/h}
+  P-404: {stage: P4, service: NaHSO3 dosing, nominal_flow: 0.78, flow_unit: L/h}
+  P-501: {stage: P5, nominal_flow: 2.0, flow_unit: m3/h, has_vsd: true}
+  P-502: {stage: P5, nominal_flow: 2.0, flow_unit: m3/h, has_vsd: true}
+  P-601: {stage: P6, nominal_flow: 2.5, flow_unit: m3/h}
+  P-602: {stage: P6, nominal_flow: 2.5, flow_unit: m3/h}
+  P-603: {stage: P6, nominal_flow: 2.5, flow_unit: m3/h}
+motorized_valves:
+  MV-101: {stage: P1, service: Raw water inlet to T-101}
+  MV-201: {stage: P2, service: P2 outlet to T-301}
+  MV-301: {stage: P3, service: UF backwash}
+  MV-302: {stage: P3, service: RO feed}
+  MV-303: {stage: P3, service: UF backwash drain}
+  MV-304: {stage: P3, service: UF reject/drain}
+  MV-501: {stage: P5, service: RO permeate to T-601}
+  MV-502: {stage: P5, service: RO backwash to T-602}
+  MV-503: {stage: P5, service: RO permeate reject}
+  MV-504: {stage: P5, service: RO drain}
+process_edges:
+  - {from: raw_water, through: MV-101, to: T-101, flow_tag: FIT-101}
+  - {from: T-101, through: [P-101, P-102], to: P2, flow_tag: FIT-201}
+  - {from: P2, through: MV-201, to: T-301}
+  - {from: T-301, through: [P-301, P-302, UF-301], to: P4, flow_tag: FIT-301}
+  - {from: T-401, through: [P-401, P-402, UV-401], to: P5, flow_tag: FIT-401}
+  - {from: P5_feed, through: [Filter-501, RO-501, RO-502, RO-503], to: P5_split, feed_flow_tag: FIT-501}
+  - {from: P5_split, stream: permeate, fraction: 0.55, flow_tag: FIT-502, pressure_tag: PIT-502, to: [MV-501, MV-503]}
+  - {from: P5_split, stream: concentrate, fraction: 0.45, flow_tag: FIT-503, pressure_tag: PIT-503, to: [MV-502, MV-504]}
+  - {from: P5_recirculation, flow_tag: FIT-504}
+  - {from: T-601, through: P-601, to: T-101}
+  - {from: T-602, through: [P-602, MV-301], to: UF-301, flow_tag: FIT-601}
+  - {from: T-603, through: P-603, to: RO_UF_cleaning}
+mass_balance:
+  tank_volume_change: "dV_m3/dt = sum(incoming_flow_m3_s) - sum(outgoing_flow_m3_s)"
+  flow_conversion: "flow_m3_s = flow_m3_h / 3600"
+  discrete_update: "V_next = V_now + (sum(Q_in_m3_h) - sum(Q_out_m3_h)) * dt_seconds / 3600"
+  dt_seconds: 1.0
+  bounds: "0 <= V <= tank_capacity"
+  note: "Apply pump and valve states to their corresponding process-edge flows; chemical dosing flows in L/h convert by 1000 L/m3."
+closed_loop_interlocks:
+  - {measurement: LIT-101, condition: "level <= L", action: open MV-101}
+  - {measurement: LIT-101, condition: "level >= H", action: close MV-101}
+  - {measurement: LIT-301, condition: "level <= L", actions: [start P-101, open MV-201]}
+  - {measurement: LIT-301, condition: "level >= H", actions: [stop P-101, close MV-201]}
+  - {measurement: LIT-401, condition: "level <= L", actions: [start P-301, open MV-302]}
+  - {measurement: LIT-401, condition: "level >= H", actions: [stop P-301, close MV-302]}
+  - {measurement: DPIT-301, condition: "pressure >= H", action: trigger UF backwash}
+  - {measurement: MV-301, condition: open, action: enable P-602 backwash flow to UF-301}
+alarm_thresholds:
+  units:
+    LIT-101: mm
+    LIT-301: mm
+    LIT-401: mm
+    FIT-101: m3/h
+    FIT-201: m3/h
+    FIT-301: m3/h
+    FIT-401: m3/h
+    FIT-601: m3/h
+    FIT-501: m3/h
+    FIT-502: m3/h
+    FIT-503: m3/h
+    FIT-504: m3/h
+    AIT-201: uS/cm
+    AIT-202: pH
+    AIT-203: mV
+    DPIT-301: kPa
+    AIT-401: ppm
+    AIT-402: mV
+    AIT-501: pH
+    AIT-502: mV
+    AIT-503: uS/cm
+    AIT-504: uS/cm
+    PIT-501: kPa
+    PIT-502: kPa
+    PIT-503: kPa
+  thresholds:
+    LIT-101: {LL: 250.0, L: 500.0, H: 800.0, HH: 1200.0}
+    LIT-301: {LL: 250.0, L: 800.0, H: 1000.0, HH: 1200.0}
+    LIT-401: {LL: 250.0, L: 800.0, H: 1000.0, HH: 1200.0}
+    FIT-101: {LL: 0.05, L: 0.5, H: 2.8, HH: 3.2}
+    FIT-201: {LL: 0.05, L: 0.5, H: 2.8, HH: 3.2}
+    FIT-301: {LL: 0.05, L: 0.5, H: 2.8, HH: 3.2}
+    FIT-401: {LL: 0.05, L: 0.5, H: 2.8, HH: 3.2}
+    FIT-601: {LL: 0.05, L: 0.5, H: 2.8, HH: 3.2}
+    FIT-501: {LL: 0.05, L: 1.0, H: 2.3, HH: 2.6}
+    FIT-502: {LL: 0.05, L: 0.5, H: 1.3, HH: 1.5}
+    FIT-503: {LL: 0.05, L: 0.4, H: 1.1, HH: 1.3}
+    FIT-504: {LL: 0.01, L: 0.05, H: 0.5, HH: 0.8}
+    AIT-201: {LL: 100.0, L: 150.0, H: 500.0, HH: 800.0}
+    AIT-202: {LL: 6.0, L: 6.5, H: 7.1, HH: 8.5}
+    AIT-203: {LL: 200.0, L: 300.0, H: 500.0, HH: 700.0}
+    DPIT-301: {LL: 1.0, L: 10.0, H: 40.0, HH: 60.0}
+    AIT-401: {LL: 0.01, L: 0.05, H: 1.0, HH: 2.0}
+    AIT-402: {LL: 150.0, L: 200.0, H: 400.0, HH: 500.0}
+    AIT-501: {LL: 6.0, L: 6.5, H: 7.5, HH: 8.5}
+    AIT-502: {LL: 100.0, L: 150.0, H: 300.0, HH: 400.0}
+    AIT-503: {LL: 100.0, L: 150.0, H: 250.0, HH: 500.0}
+    AIT-504: {LL: 1.0, L: 5.0, H: 12.0, HH: 20.0}
+    PIT-501: {LL: 10.0, L: 50.0, H: 900.0, HH: 1000.0}
+    PIT-502: {LL: 5.0, L: 20.0, H: 300.0, HH: 400.0}
+    PIT-503: {LL: 10.0, L: 50.0, H: 850.0, HH: 950.0}
+nominal_sensor_values:
+  FIT-101: 2.5
+  FIT-201: 2.5
+  FIT-301: 2.5
+  FIT-401: 2.5
+  FIT-501: 2.0
+  FIT-502: 1.1
+  FIT-503: 0.9
+  FIT-504: 0.3
+  FIT-601: 2.5
