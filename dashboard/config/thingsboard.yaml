@@ -1,0 +1,32 @@
+# ThingsBoard configuration as code - used by scripts/tbconfig.py
+#
+# This file is SHARED (committed to Git) and contains NO passwords.
+# All team members use the same account names, so exported dashboards and
+# the documentation fit every instance. Passwords come from each person's .env.
+
+thingsboard:
+  url: http://localhost:8080             # overridden by TB_URL in .env
+  sysadmin_email: sysadmin@thingsboard.org
+  sysadmin_password_env: TB_SYSADMIN_PASSWORD
+
+# Our own tenant. The demo tenant (tenant@thingsboard.org, if demo data was
+# loaded) stays untouched as a learning reference.
+tenant:
+  title: IoT-SimLab
+  admin:
+    email: tenant-admin@simlab.local     # does not need to be a real address
+    first_name: Project
+    last_name: Admin
+    password_env: TB_TENANT_ADMIN_PASSWORD
+
+# The organization that operates the plant and uses the dashboard.
+customer:
+  title: Plant Operations
+  users:
+    - email: operator@simlab.local
+      first_name: Plant
+      last_name: Operator
+      password_env: TB_OPERATOR_PASSWORD
+
+dashboards:
+  assign_to_customer: true               # import gives "Plant Operations" access

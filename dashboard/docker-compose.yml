@@ -1,29 +1,37 @@
+# ThingsBoard CE + PostgreSQL for the IoT-SimLab operator dashboard (Group 3).
+# Values in ${...} come from the local .env file (see .env.example).
+#
+# PERSISTENCE: all ThingsBoard data lives in the named volume "tb-postgres-data".
+# Do not rename it, remove it, or change its mount path. See README "Keeping your data".
+
 services:
   postgres:
     restart: always
-    image: "postgres:18"
-    ports:
-      - "5432"
+    image: "postgres:18"            # do not change the major version on an existing volume
+    # No "ports:" on purpose: the database is only reachable by ThingsBoard on the
+    # internal Docker network, not from the host or the LAN.
     environment:
       POSTGRES_DB: thingsboard
-      POSTGRES_PASSWORD: postgres
+      # Only read when the volume is created for the first time.
+      # Changing it later does NOT change the password inside the existing database.
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-postgres}"
     volumes:
-      - postgres-data:/var/lib/postgresql
+      - postgres-data:/var/lib/postgresql   # correct path for Postgres 18+
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d thingsboard"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
+
   thingsboard-ce:
     restart: always
-    image: "thingsboard/tb-node:4.3.1.8"
+    image: "thingsboard/tb-node:4.3.1.8"   # pinned: everyone must run the same version
     ports:
-      - "8080:8080"
-      - "7070:7070"
-      - "1883:1883"
-      - "8883:8883"
-      - "5683-5688:5683-5688/udp"
+      - "127.0.0.1:${TB_HTTP_PORT:-8080}:8080"   # web UI and REST API (this machine only)
+      - "127.0.0.1:${TB_MQTT_PORT:-1883}:1883"   # MQTT device API (used by the bridge)
+      # Not needed for this project, therefore not published:
+      # 7070 (Edge), 8883 (MQTT over TLS), 5683-5688/udp (CoAP, LwM2M)
     logging:
       driver: "json-file"
       options:
@@ -32,10 +40,11 @@ services:
     environment:
       TB_SERVICE_ID: tb-ce-node
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/thingsboard
-      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:-postgres}"
     depends_on:
       postgres:
         condition: service_healthy
+
 volumes:
   postgres-data:
     name: tb-postgres-data
