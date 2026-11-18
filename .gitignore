@@ -18,8 +18,19 @@ Desktop.ini
 *.sqlite
 *.db
 
+# --- Database backups (scripts/backup_db.sh) - contain all data incl. password hashes ---
+/dashboard/backups/
+
+# --- Local recordings (large CSV files) - only the folder itself is in Git ---
+/dashboard/logs/*
+!/dashboard/logs/.gitkeep
+
 # --- Dependencies & Composer ---
 /vendor/
+
+# --- Python ---
+.venv/
+__pycache__/
 
 # --- Environment & Secrets ---
 .env

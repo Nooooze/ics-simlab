@@ -1,12 +1,38 @@
 #!/usr/bin/env python3
-"""Print a Markdown table of all tags from the Historian API."""
+"""Print a Markdown table of all tags from the Historian API.
+
+The address comes from HISTORIAN_URL in the .env file (default: http://127.0.0.1:8000).
+"""
 import json
+import os
+import sys
+import urllib.error
 import urllib.request
+from pathlib import Path
 
-URL = "http://127.0.0.1:8000/api/state"
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
-with urllib.request.urlopen(URL, timeout=5) as resp:
-    state = json.load(resp)
+
+def env_value(name: str, default: str) -> str:
+    """Read a setting: real environment variable first, then .env, then the default."""
+    if os.environ.get(name):
+        return os.environ[name]
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.strip().partition("=")
+            if sep and key.strip() == name and value.strip():
+                return value.strip().strip('"').strip("'")
+    return default
+
+
+URL = env_value("HISTORIAN_URL", "http://127.0.0.1:8000").rstrip("/") + "/api/state"
+
+try:
+    with urllib.request.urlopen(URL, timeout=5) as resp:
+        state = json.load(resp)
+except (urllib.error.URLError, OSError) as err:
+    sys.exit(f"Cannot reach the Historian API at {URL} ({err}).\n"
+             f"Is Group 1's simulation running? Check HISTORIAN_URL in .env.")
 
 print(f"Plant mode: {state.get('plant_mode')}, overall quality: {state.get('quality')}\n")
 print("| PLC | Tag | Unit | State kind | Current value | Alarm | Quality | Source |")

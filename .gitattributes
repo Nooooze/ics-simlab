@@ -1,0 +1,7 @@
+# Always check out text files with Linux line endings (LF), also with Windows Git.
+# The project runs in WSL/Docker: shell scripts with Windows line endings (CRLF) fail there.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gz  binary

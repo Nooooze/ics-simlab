@@ -42,6 +42,13 @@ You need:
 | An editor, e.g. **PHPStorm** | Open the project via `\\wsl$\Ubuntu\home\<user>\src\...` |
 
 > All commands in this README are typed into the **Ubuntu terminal**, unless it says *PowerShell*.
+> That includes **Git**: always use the Git inside Ubuntu, not Git for Windows. Git for Windows can break the
+> scripts (wrong line endings, missing "executable" flag).
+
+**PHPStorm settings** (so that it also uses Ubuntu):
+
+- *Settings → Tools → Terminal → Shell path:* `wsl.exe`
+- *Settings → Version Control → Git → Path to Git executable:* `\\wsl$\Ubuntu\usr\bin\git`
 
 **Ubuntu** – in PowerShell:
 
@@ -261,11 +268,13 @@ installation with `bootstrap` + `import`.
 | `.env.example` → `.env` | Your personal settings and passwords (`.env` is not uploaded to Git) |
 | `config/thingsboard.yaml` | Which tenant, customer and accounts `bootstrap` creates (no passwords) |
 | `dashboards/`, `device-profiles/` | The exported dashboards and device profiles – created by `export` |
+| `widgets/` | Our **own** widgets. `export` does not save self-made widgets, so export them by hand: in ThingsBoard open *Resources → Widgets library*, select the widget bundle → *Export* and save the JSON file here. To load it: *Widgets library → + → Import widget bundle*. |
 | `scripts/tbconfig.py` | The export / import / bootstrap script |
 | `scripts/backup_db.sh`, `restore_db.sh` | Full database backup and restore |
 | `scripts/tag_table.py` | Lists all values of the running simulation as a table |
 | `docs/` | Documentation, e.g. `requirements.md` |
-| `logs/` | Large local recordings (not uploaded to Git) |
+| `logs/` | Large local recordings, e.g. CSV files of the simulation. The folder is in Git, its content is not – share big files another way. |
+| `backups/` | Created by `backup_db.sh`. Not uploaded to Git. |
 | `assets/` | Images for this README and the dashboard |
 
 ---
@@ -286,11 +295,13 @@ Group 1 runs the plant simulation from their own repository. It offers its data 
 ThingsBoard can't read this API directly. A small "bridge" program (planned) will forward the values to
 ThingsBoard and send the operator's commands back to the simulation.
 
-Check whether the simulation is running (with the venv activated):
+Check whether the simulation is running:
 
 ```bash
-python scripts/tag_table.py
+scripts/tag_table.py
 ```
+
+It prints all values as a table. The address of the API is `HISTORIAN_URL` in your `.env`.
 
 ---
 
@@ -307,7 +318,8 @@ python scripts/tag_table.py
 | Accounts and dashboards are gone | Check with `docker volume ls` that `tb-postgres-data` still exists. Get them back with a backup from `backups/` or with `bootstrap` + `import`. |
 | "Cannot connect to the Docker daemon" | Docker isn't running. Docker Engine: `sudo systemctl start docker`. Docker Desktop: start the app. |
 | `permission denied` on the Docker socket | `sudo usermod -aG docker $USER`, then `wsl --shutdown` in PowerShell and reopen Ubuntu. |
-| `tag_table.py`: connection refused | Group 1's simulation isn't running. |
+| `tag_table.py`: "Cannot reach the Historian API" | Group 1's simulation isn't running, or `HISTORIAN_URL` in `.env` is wrong. |
+| `bash\r: No such file or directory` or `Permission denied` when running a script | The project was cloned with Git for Windows. Clone it again **in the Ubuntu terminal** (see [Step 1](#step-1--get-the-code)). |
 
 ---
 
