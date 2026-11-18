@@ -4,82 +4,65 @@
 
 # IoT-SimLab – Industrial Interface
 
-## Description
+This is the **operator dashboard** of the IoT-SimLab project (FH Aachen, Group 3 – Industrial Interface).
 
-Operator dashboard for the **IoT-SimLab** project (FH Aachen, Group 3 – Industrial Interface).
-It visualizes the simulated industrial control system, a digital twin of the six-stage SWaT water treatment
-plant (process values, controls, alarms), using [ThingsBoard Community Edition](https://thingsboard.io/),
-running in Docker.
+In short: Group 1 simulates a water treatment plant (a digital twin of the SWaT plant). We show what happens in
+that plant on a dashboard: values, pumps and valves, alarms, and what it looks like when Group 2 attacks the plant.
+For the dashboard we use [ThingsBoard](https://thingsboard.io/) (Community Edition), which runs on your own
+computer in Docker.
 
-The plant simulation is provided by Group 1 (Networking) in its own repository. It publishes all process values,
-alarms, data quality and operator commands through the **Historian API**. This project connects that API to
-ThingsBoard and shows normal operation as well as attack scenarios (Group 2, Cybersecurity).
-
----
-
-## Table of Contents
-
-1. [Prerequisites](#prerequisites)
-2. [Environment Setup (Windows + WSL2)](#environment-setup-windows--wsl2)
-3. [Project Structure](#project-structure)
-4. [Installation](#installation)
-5. [Configuration as Code](#configuration-as-code)
-6. [Daily Usage](#daily-usage)
-7. [Keeping Your Data](#keeping-your-data)
-8. [Accessing the Dashboard](#accessing-the-dashboard)
-9. [Connection to the Simulation](#connection-to-the-simulation)
-10. [Troubleshooting](#troubleshooting)
+> **New here?** Read the sections in order. Steps 1 and 2 you do only once. After that, section 3 is all you
+> need day to day.
 
 ---
 
-## Prerequisites
+## Contents
 
-| Tool                                                                    | Purpose                                                 |
-|-------------------------------------------------------------------------|---------------------------------------------------------|
-| Windows 10/11 with WSL2 and an Ubuntu distribution (22.04 or 24.04 LTS) | Linux environment for all Docker work                   |
-| Docker Engine with the Compose plugin, installed inside Ubuntu          | Runs ThingsBoard and PostgreSQL (and the simulation)    |
-| Git                                                                     | Version control (GitLab)                                |
-| Python 3 with `venv` (inside Ubuntu)                                    | Runs the helper scripts in `scripts/`                   |
-| PHPStorm                                                                | Development environment (opens the project via WSL path) |
-
-> All commands in this README are run in the **Ubuntu (WSL) terminal** unless marked as PowerShell.
+1. [Prepare your computer (once)](#1-prepare-your-computer-once)
+2. [First start of the project (once)](#2-first-start-of-the-project-once)
+3. [Working on the dashboard (every day)](#3-working-on-the-dashboard-every-day)
+4. [Cheat sheet: which command when?](#4-cheat-sheet-which-command-when)
+5. [Accounts](#5-accounts)
+6. [Don't lose your data](#6-dont-lose-your-data)
+7. [What is in this folder?](#7-what-is-in-this-folder)
+8. [Connection to the simulation](#8-connection-to-the-simulation)
+9. [Something doesn't work?](#9-something-doesnt-work)
 
 ---
 
-## Environment Setup (Windows + WSL2)
+## 1. Prepare your computer (once)
 
-Do this once per machine.
+You need:
 
-### 1. WSL2 and Ubuntu (Windows PowerShell)
+| What | Why |
+|------|-----|
+| Windows 10/11 with **WSL2** and **Ubuntu** | All project work happens in Linux |
+| **Docker** with Compose | Runs ThingsBoard and its database |
+| **Git** and **Python 3** with `venv` | For the code and the helper scripts |
+| An editor, e.g. **PHPStorm** | Open the project via `\\wsl$\Ubuntu\home\<user>\src\...` |
+
+> All commands in this README are typed into the **Ubuntu terminal**, unless it says *PowerShell*.
+
+**Ubuntu** – in PowerShell:
 
 ```powershell
-wsl --status
-wsl -l -v                  # VERSION must be 2
-wsl --install -d Ubuntu    # only if Ubuntu is not installed yet
+wsl -l -v                  # Ubuntu should be listed with VERSION 2
+wsl --install -d Ubuntu    # only if Ubuntu is missing
 ```
 
-In the Ubuntu terminal, check that systemd is running (Docker's service needs it):
+**Git and Python** – in Ubuntu:
 
 ```bash
-systemctl is-system-running    # "running" or "degraded" is fine
+sudo apt install -y git python3 python3-venv
 ```
 
-If systemd is not available:
+**Docker** – install Docker Engine inside Ubuntu (official guide: https://docs.docker.com/engine/install/ubuntu/).
+
+<details>
+<summary>Show the installation commands</summary>
 
 ```bash
-echo -e "[boot]\nsystemd=true" | sudo tee /etc/wsl.conf
-# then run "wsl --shutdown" in PowerShell and reopen Ubuntu
-```
-
-### 2. Install Docker Engine in Ubuntu
-
-Follow the official guide, which is authoritative: https://docs.docker.com/engine/install/ubuntu/. In short:
-
-```bash
-# Remove unofficial packages that may conflict (apt may report that none are installed)
-sudo apt remove $(dpkg --get-selections docker.io docker-compose docker-compose-v2 docker-doc podman-docker containerd runc | cut -f1)
-
-# Add Docker's apt repository
+# Add Docker's package source
 sudo apt-get update
 sudo apt-get install ca-certificates curl
 sudo install -m 0755 -d /etc/apt/keyrings
@@ -93,285 +76,242 @@ sudo apt-get update
 
 # Install Docker
 sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-```
 
-Verify:
-
-```bash
-sudo systemctl status docker     # active (running)
-sudo docker run hello-world
-```
-
-Allow your user to run Docker without `sudo`, then restart WSL:
-
-```bash
+# Use Docker without sudo
 sudo usermod -aG docker $USER
-# in PowerShell: wsl --shutdown   – then reopen Ubuntu
-docker version
-docker compose version
 ```
 
-### 3. Python tools
+Then run `wsl --shutdown` in PowerShell, reopen Ubuntu and check with `docker compose version`.
 
-```bash
-sudo apt install -y git python3 python3-venv
-```
+</details>
 
-### 4. PHPStorm
-
-- Open the project via the WSL path: `\\wsl$\Ubuntu\home\<user>\src\<project-folder>`
-- Set the terminal to Ubuntu: *Settings → Tools → Terminal → Shell path:* `wsl.exe`
-- If Git causes problems, point PHPStorm to the Git installed in WSL (*Settings → Version Control → Git*)
-
-> Keep the project in the Linux filesystem (e.g. `~/src/`), **not** under `/mnt/c/...`.
+> ⚠️ Use **only one** Docker: either Docker Engine in Ubuntu **or** Docker Desktop. If both run at the same time,
+> they get in each other's way (see [Something doesn't work?](#9-something-doesnt-work)).
 
 ---
 
-## Project Structure
+## 2. First start of the project (once)
 
-> Items marked *(planned)* are created as the project progresses.
+Follow these steps from top to bottom. You only do this once per computer.
 
-```
-<project-folder>/
-├── docker-compose.yml       # ThingsBoard CE + PostgreSQL: images, ports, persistent volume
-├── .env.example             # Template for local settings and passwords (committed, no real secrets)
-├── .env                     # Your local settings – NOT committed (see .gitignore)
-├── .gitignore               # Keeps secrets, logs, backups and IDE files out of Git
-├── README.md                # This file
-├── assets/                  # Images used in the README and the dashboard (e.g. banner.png)
-├── config/
-│   └── thingsboard.yaml     # Shared account and tenant definition for tbconfig.py (no passwords)
-├── dashboards/              # Exported dashboards (JSON) – the "source code" of the dashboard
-├── device-profiles/         # Exported device profiles (JSON), incl. alarm rules
-├── docs/
-│   ├── requirements.md      # Requirements: user stories, 68 tags, controls, alarm limits, open questions
-│   ├── access-concept.md    #   (planned) Accounts, roles, who can do what
-│   ├── architecture.md      #   (planned) Data flow: Historian API → bridge → ThingsBoard → dashboard
-│   └── images/              #   (planned) Screenshots for the documentation
-├── logs/                    # Local CSV exports/recordings – contents NOT committed (large, generated)
-└── scripts/
-    ├── requirements.txt     # Python packages for the scripts
-    ├── tbconfig.py          # Configuration as code: bootstrap accounts, export/import dashboards
-    ├── backup_db.sh         # Full database backup (SQL dump into backups/)
-    ├── restore_db.sh        # Restore a backup (replaces all current data)
-    └── tag_table.py         # Prints all tags of the running Historian API as a Markdown table
-```
-
-| Path | Purpose and usage |
-|------|-------------------|
-| `docker-compose.yml` | Starts the platform. The database lives in the named volume `tb-postgres-data`, so data survives restarts. Image versions are pinned so everyone runs the same version. Ports are published on `127.0.0.1` only. |
-| `.env.example` / `.env` | `.env.example` lists all settings. Copy it to `.env` and set the values marked **[CHANGE]**. Values marked **[KEEP]** are shared defaults. |
-| `config/thingsboard.yaml` | Defines the tenant, the customer and the user accounts. Shared by all team members so every instance has the same structure. |
-| `dashboards/`, `device-profiles/` | ThingsBoard stores dashboards only in its database. They are exported to JSON with `tbconfig.py export` and committed, so teammates (and the customer) can import them. |
-| `docs/` | Documentation for the customer, the supervisor and the other groups. |
-| `logs/` | Large local data such as Historian CSV recordings. Kept out of Git; share large files another way. |
-| `scripts/` | Helper tools, see [Configuration as Code](#configuration-as-code). |
-
----
-
-## Installation
-
-### 1. Clone the repository
+### Step 1 – Get the code
 
 ```bash
 mkdir -p ~/src && cd ~/src
 git clone <GITLAB-REPOSITORY-URL>
-cd <project-folder>
+cd <project-folder>/dashboard
 ```
 
-### 2. Configure environment
+> Keep the project in the Linux file system (`~/src/...`), **not** under `/mnt/c/...` – that is much slower.
+
+### Step 2 – Create your personal settings
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env` and set the values marked **[CHANGE]**.
+Open `.env` and choose your own passwords for `TB_TENANT_ADMIN_PASSWORD` and `TB_OPERATOR_PASSWORD`.
+Leave the rest as it is. This file stays on your computer and is never uploaded to Git.
 
-### 3. Check the configuration (optional)
+### Step 3 – Prepare Python
 
-```bash
-docker compose config
-```
-
-### 4. Initialize the database (**only once, on an empty database**)
+Ubuntu does not allow `pip install` directly into the system. That's why we create a small, separate Python
+environment for this project (a "venv"):
 
 ```bash
-docker compose run --rm -e INSTALL_TB=true -e LOAD_DEMO=true thingsboard-ce
-```
-
-| Variable          | Meaning |
-|-------------------|---------|
-| `INSTALL_TB=true` | Initializes the database schema and loads built-in assets. |
-| `LOAD_DEMO=true`  | **Optional, for learning:** also loads a demo tenant, demo dashboards and devices. Omit it for a clean installation. |
-
-> ⚠️ Never run this command again on an existing installation. It is only for a new, empty database volume.
-
-### 5. Start the platform
-
-```bash
-docker compose up -d
-docker compose ps
-docker compose logs -f thingsboard-ce   # Ctrl+C to detach, containers keep running
-```
-
-The first start takes a few minutes. Then open **http://localhost:8080** in your Windows browser.
-
-### 6. Create accounts and load the dashboards
-
-See [Configuration as Code](#configuration-as-code): run `bootstrap`, then `import`.
-
----
-
-## Configuration as Code
-
-Accounts, dashboards and device profiles are not created by hand on every machine. They are described in the
-repository and loaded with `scripts/tbconfig.py`.
-
-### One-time setup of the Python environment
-
-```bash
-cd ~/src/<project-folder>
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r scripts/requirements.txt
 ```
 
-In a new terminal, activate the environment again with `source .venv/bin/activate`.
+You'll now see `(.venv)` at the start of your terminal line. In every **new** terminal you have to activate it
+again with `source .venv/bin/activate`.
 
-### Commands
-
-| Command | What it does |
-|---------|--------------|
-| `python scripts/tbconfig.py bootstrap` | Creates the tenant `IoT-SimLab`, its tenant administrator, the customer `Plant Operations` and the operator user (from `config/thingsboard.yaml`, passwords from `.env`). Safe to run again: existing items are skipped, passwords are never changed. |
-| `python scripts/tbconfig.py export` | Saves all dashboards and device profiles of the tenant to `dashboards/` and `device-profiles/` |
-| `python scripts/tbconfig.py import` | Loads those files into ThingsBoard (creates or updates by name) and assigns the dashboards to the customer |
-| `... export --only "Overview"` | Limits export/import to items whose name contains the text |
-
-### Team workflow
-
-```
-You:        build in ThingsBoard → tbconfig.py export → git add / commit / push
-Teammate:   git pull → tbconfig.py import
-```
-
-Rules:
-- Everyone runs the **same ThingsBoard version** (pinned in `docker-compose.yml`).
-- Do not edit the **same dashboard** at the same time. Split the work by dashboard (e.g. one person builds
-  the overview, the other the alarm page). Large JSON files cannot be merged reliably.
-- In dashboards, select devices by **name or type** (entity aliases), not by fixed IDs, so imports work on every
-  instance.
-- Export and commit at the end of every working session.
-
----
-
-## Daily Usage
-
-| Command                                 | Description                                                     |
-|-----------------------------------------|-----------------------------------------------------------------|
-| `docker compose up -d`                  | Start all containers in the background                          |
-| `docker compose ps`                     | Show container status                                           |
-| `docker compose logs -f thingsboard-ce` | Follow the ThingsBoard logs                                     |
-| `docker compose stop`                   | Stop containers (data is kept)                                  |
-| `docker compose start`                  | Start stopped containers again                                  |
-| `docker compose down`                   | Stop and remove containers and networks (data volume is kept)   |
-| `scripts/backup_db.sh`                  | Create a full database backup in `backups/`                     |
-
-After a Windows restart: open Ubuntu, `cd` into the project folder, `docker compose up -d`.
-
----
-
-## Keeping Your Data
-
-All ThingsBoard data (accounts, customers, devices, dashboards, telemetry) is stored in the Docker volume
-`tb-postgres-data`. It survives `stop`, `down`, restarts of Windows and updates of the containers.
-
-**Never do this** (it deletes or replaces the data):
-
-| Do not | Why |
-|--------|-----|
-| `docker compose down -v` | `-v` deletes the volumes |
-| `docker volume rm …`, `docker volume prune`, `docker system prune --volumes` | Deletes volumes |
-| Run scripts of other projects that prune Docker (e.g. ICS-SimLab's `setup.sh` / `start.sh`) | They delete unrelated Docker data |
-| Run the `INSTALL_TB=true` command again | It is only for an empty database |
-| Change the volume name, the mount path or the Postgres major version in `docker-compose.yml` | ThingsBoard then starts with a new, empty database |
-| Change `POSTGRES_PASSWORD` in `.env` after the first start | ThingsBoard can no longer log in to the existing database |
-| Switch between Docker Desktop and Docker Engine in WSL | They have separate volume storage |
-| Reset or unregister the Ubuntu distribution (`wsl --unregister Ubuntu`) | Deletes everything inside it, including Docker volumes |
-
-**Always do this:**
-- Export dashboards with `tbconfig.py export` and commit them.
-- Run `scripts/backup_db.sh` before anything risky (updates, experiments).
-
----
-
-## Accessing the Dashboard
-
-Open the ThingsBoard web UI: **http://localhost:8080**
-
-### Accounts
-
-| Account | Email | Purpose |
-|---------|-------|---------|
-| System administrator | `sysadmin@thingsboard.org` | Manages the platform itself (tenants, system and security settings). Cannot own devices or dashboards. |
-| Tenant administrator | `tenant-admin@simlab.local` | Project work: devices, dashboards, rule chains, alarms, customers and users. |
-| Customer user (operator) | `operator@simlab.local` | Uses the dashboards assigned to the customer *Plant Operations*. Cannot edit dashboards or create devices. |
-
-> **Passwords are never written in this README or committed to Git.** Each team member sets them in their local
-> `.env`. Change the default sysadmin password after the first login (profile icon → *Profile → Change password*)
-> and update `TB_SYSADMIN_PASSWORD` in `.env`.
->
-> If demo data was loaded, the demo accounts (e.g. `tenant@thingsboard.org`) also exist. Change their passwords
-> or use them only for learning.
->
-> **Community Edition note:** Fine-grained roles and user groups are a Professional Edition feature. Access is
-> controlled by the account type and by which dashboards are assigned to a customer. All users of one customer
-> see the same dashboards. Details: `docs/access-concept.md` (planned).
-
----
-
-## Connection to the Simulation
-
-*(In progress – see `docs/requirements.md`, open question 1.)*
-
-The plant simulation (SWaT digital twin) is run by Group 1 from their own repository with
-`docker compose up --build -d`. It publishes the **Historian API** on the Docker host:
-
-| Interface | Address | Use |
-|-----------|---------|-----|
-| REST state | `http://127.0.0.1:8000/api/state` | All 68 tags of PLC1–PLC6 with value, unit, alarm, quality |
-| Live stream | `ws://127.0.0.1:8000/ws/live` | Same data, pushed every second |
-| Operator commands | `POST http://127.0.0.1:8000/api/control` | Start, Stop, Auto, Manual, Reset, SetActuator |
-| API documentation | `http://127.0.0.1:8000/docs` | Interactive reference |
-
-ThingsBoard cannot read this API directly. A bridge (planned in `scripts/`) will forward the live stream to
-ThingsBoard as telemetry (MQTT) and pass operator commands from the dashboard back to `POST /api/control`.
-Group 1's handover asks dashboards to use the Historian API only, not to poll the PLCs directly.
-
-Quick check that the simulation is running:
+### Step 4 – Set up the database
 
 ```bash
-python3 scripts/tag_table.py
+docker compose run --rm -e INSTALL_TB=true thingsboard-ce
+```
+
+This creates the empty ThingsBoard database. Wait until the command finishes.
+
+> ⚠️ Only do this **once**, on an empty database. Running it again on existing data can break it.
+
+### Step 5 – Start ThingsBoard
+
+```bash
+docker compose up -d
+```
+
+The first start takes 1–2 minutes. Then open **http://localhost:8080** in your browser.
+You should see the ThingsBoard login page.
+
+### Step 6 – Create the accounts
+
+```bash
+python scripts/tbconfig.py bootstrap
+```
+
+The script creates our project space (tenant `IoT-SimLab`), the customer `Plant Operations` and the user accounts
+(see [Accounts](#5-accounts)). You don't have to create anything by hand.
+
+### Step 7 – Load the dashboards of the team
+
+```bash
+python scripts/tbconfig.py import
+```
+
+Done! Log in at http://localhost:8080 as **`tenant-admin@simlab.local`** with the password from your `.env`.
+
+---
+
+## 3. Working on the dashboard (every day)
+
+ThingsBoard saves dashboards in its database, not as files. So that the team can share them, we copy them into
+the repository with a small script (`scripts/tbconfig.py`):
+
+- **export** = ThingsBoard → files in the repository (to save and share your work)
+- **import** = files in the repository → ThingsBoard (to get the work of others)
+
+**A normal working day:**
+
+```bash
+# 1. Start
+cd ~/src/<project-folder>/dashboard
+source .venv/bin/activate
+docker compose up -d
+
+# 2. Get the latest work of your teammates
+git pull
+python scripts/tbconfig.py import
+
+# 3. Build your dashboard in the browser (http://localhost:8080, as tenant-admin)
+
+# 4. Save your work and share it
+python scripts/tbconfig.py export
+git add dashboards device-profiles
+git commit -m "Describe what you changed"
+git push
+```
+
+**Rule of thumb: after working → `export`. After pulling → `import`.**
+
+A few tips for working in a team:
+
+- **Export before you pull.** Otherwise `import` can overwrite your unsaved changes on a dashboard with the same name.
+- **Don't work on the same dashboard at the same time.** Split the work (e.g. one person builds the overview,
+  the other the alarm page). Git can't merge two changed dashboard files.
+- **Pick devices by name or type**, not by a fixed device, so the dashboard works on every computer.
+
+---
+
+## 4. Cheat sheet: which command when?
+
+| Command | When? |
+|---------|-------|
+| `pip install -r scripts/requirements.txt` | **Once** per computer (inside the activated venv) |
+| `docker compose run --rm -e INSTALL_TB=true thingsboard-ce` | **Once**, only on an empty database |
+| `python scripts/tbconfig.py bootstrap` | **Once** after a fresh installation |
+| `source .venv/bin/activate` | **Every** new terminal |
+| `docker compose up -d` | **Every** time you want to work (e.g. after restarting Windows) |
+| `python scripts/tbconfig.py import` | **Every** time after `git pull` |
+| `python scripts/tbconfig.py export` | **Every** time you changed something and want to save or share it |
+| `docker compose stop` | When you are done – your data stays |
+| `docker compose logs -f thingsboard-ce` | To see what ThingsBoard is doing (`Ctrl+C` to leave) |
+| `scripts/backup_db.sh` | Before anything risky – makes a full backup in `backups/` |
+
+---
+
+## 5. Accounts
+
+| Account | Login | What it is for |
+|---------|-------|----------------|
+| System administrator | `sysadmin@thingsboard.org` | Manages ThingsBoard itself. **Cannot** build dashboards. |
+| Tenant administrator | `tenant-admin@simlab.local` | **Use this one for your work:** devices, dashboards, alarms. |
+| Operator | `operator@simlab.local` | Can only look at and use the finished dashboards, like a real plant operator. |
+
+- The sysadmin password after installation is `sysadmin`. Change it after the first login (profile icon →
+  *Profile* → *Change password*) and write the new password into `.env` (`TB_SYSADMIN_PASSWORD`).
+- The other passwords come from your `.env`. **Never** write passwords into this README or into Git.
+
+---
+
+## 6. Don't lose your data
+
+Everything you build in ThingsBoard is stored in the Docker volume `tb-postgres-data`. It survives restarts,
+`docker compose stop` and `docker compose down`.
+
+**These delete your data – only use them if you really want to start from zero:**
+
+- `docker compose down -v` (the `-v` deletes the database)
+- `docker volume prune` or `docker system prune --volumes`
+- Changing `POSTGRES_PASSWORD` in `.env` after the first start (ThingsBoard can no longer open the database)
+- Switching between Docker Desktop and Docker Engine in Ubuntu (each has its own storage)
+
+**To be safe:** export and push your dashboards regularly. Then you can get everything back on a fresh
+installation with `bootstrap` + `import`.
+
+---
+
+## 7. What is in this folder?
+
+| Path | What it is |
+|------|------------|
+| `docker-compose.yml` | Starts ThingsBoard and its database |
+| `.env.example` → `.env` | Your personal settings and passwords (`.env` is not uploaded to Git) |
+| `config/thingsboard.yaml` | Which tenant, customer and accounts `bootstrap` creates (no passwords) |
+| `dashboards/`, `device-profiles/` | The exported dashboards and device profiles – created by `export` |
+| `scripts/tbconfig.py` | The export / import / bootstrap script |
+| `scripts/backup_db.sh`, `restore_db.sh` | Full database backup and restore |
+| `scripts/tag_table.py` | Lists all values of the running simulation as a table |
+| `docs/` | Documentation, e.g. `requirements.md` |
+| `logs/` | Large local recordings (not uploaded to Git) |
+| `assets/` | Images for this README and the dashboard |
+
+---
+
+## 8. Connection to the simulation
+
+*(Work in progress – see `docs/requirements.md`, open question 1.)*
+
+Group 1 runs the plant simulation from their own repository. It offers its data through the **Historian API**:
+
+| What | Address |
+|------|---------|
+| All current values (68 tags of PLC1–PLC6) | `http://127.0.0.1:8000/api/state` |
+| Live stream (every second) | `ws://127.0.0.1:8000/ws/live` |
+| Send commands (Start, Stop, Auto, …) | `POST http://127.0.0.1:8000/api/control` |
+| API documentation | `http://127.0.0.1:8000/docs` |
+
+ThingsBoard can't read this API directly. A small "bridge" program (planned) will forward the values to
+ThingsBoard and send the operator's commands back to the simulation.
+
+Check whether the simulation is running (with the venv activated):
+
+```bash
+python scripts/tag_table.py
 ```
 
 ---
 
-## Troubleshooting
+## 9. Something doesn't work?
 
 | Problem | Solution |
 |---------|----------|
-| Accounts and dashboards are gone | Check that the volume still exists (`docker volume ls`, look for `tb-postgres-data`) and that you did not run one of the commands in [Keeping Your Data](#keeping-your-data). Restore from `backups/` or re-run `bootstrap` + `import`. |
-| "Cannot connect to the Docker daemon" | `sudo systemctl start docker`; make sure Docker Desktop is not running for this distribution. |
-| `permission denied` on the Docker socket | `sudo usermod -aG docker $USER`, then `wsl --shutdown` and reopen Ubuntu. |
-| Web UI not reachable on port 8080 | Wait a few minutes; check `docker compose ps` and `docker compose logs -f thingsboard-ce`. |
-| Port already in use | Change `TB_HTTP_PORT` / `TB_MQTT_PORT` in `.env` (and `TB_URL`). |
-| `tbconfig.py`: "Login failed" | The password in `.env` does not match the account. For sysadmin: did you change it in the UI but not in `.env`? |
-| `tbconfig.py`: "Cannot reach ThingsBoard" | ThingsBoard is not running or still starting. |
-| `tag_table.py`: connection refused | Group 1's simulation is not running (`docker compose ps` in their repository). |
+| `pip install` says `externally-managed-environment` | You forgot the venv. Run `source .venv/bin/activate` (or create it, see [Step 3](#step-3--prepare-python)). |
+| `python: command not found` / `No module named 'requests'` | Same: activate the venv first. |
+| `docker compose up` says *port is already allocated* / *Only one usage of each socket address* | Something else is already using port 8080 or 1883. Often an old ThingsBoard in a second Docker installation – check that only one Docker is running. Or use other ports: change `TB_HTTP_PORT` **and** `TB_URL` (e.g. to `8081`) in `.env`, then `docker compose up -d` again. |
+| The web page doesn't load | Wait 1–2 minutes after starting. Check `docker compose ps` and `docker compose logs -f thingsboard-ce`. |
+| `tbconfig.py`: "Login failed" | The password in `.env` doesn't match the account. Did you change it in ThingsBoard but not in `.env`? |
+| `tbconfig.py`: "Cannot reach ThingsBoard" | ThingsBoard isn't running yet, or `TB_URL` in `.env` has the wrong port. |
+| Accounts and dashboards are gone | Check with `docker volume ls` that `tb-postgres-data` still exists. Get them back with a backup from `backups/` or with `bootstrap` + `import`. |
+| "Cannot connect to the Docker daemon" | Docker isn't running. Docker Engine: `sudo systemctl start docker`. Docker Desktop: start the app. |
+| `permission denied` on the Docker socket | `sudo usermod -aG docker $USER`, then `wsl --shutdown` in PowerShell and reopen Ubuntu. |
+| `tag_table.py`: connection refused | Group 1's simulation isn't running. |
 
 ---
 
-## References
+## Links
 
 - [ThingsBoard documentation](https://thingsboard.io/docs/)
-- [ThingsBoard REST API](https://thingsboard.io/docs/reference/rest-api/)
 - [Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
