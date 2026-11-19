@@ -270,9 +270,7 @@ installation with `bootstrap` + `import`.
 |------|------------|
 | `docker-compose.yml` | Starts ThingsBoard and its database |
 | `.env.example` → `.env` | Your personal settings and passwords (`.env` is not uploaded to Git) |
-| `config/thingsboard.yaml` | Which tenant, customer and accounts `bootstrap` creates (no passwords) |
-| `config/plc_register_map.json` | Copy of Group 1's register map (tag kinds, units) – used by the bridge |
-| `dashboards/`, `device-profiles/` | The exported dashboards and device profiles – created by `export` |
+| `config/thingsboard.yaml` | Which tenant, customer and accounts `bootstrap` creates (no passwords) || `dashboards/`, `device-profiles/` | The exported dashboards and device profiles – created by `export` |
 | `widgets/` | Our **own** widgets. `export` does not save self-made widgets, so export them by hand: in ThingsBoard open *Resources → Widgets library*, select the widget bundle → *Export* and save the JSON file here. To load it: *Widgets library → + → Import widget bundle*. |
 | `scripts/tbconfig.py` | The export / import / bootstrap script |
 | `scripts/bridge.py` | Sends the live data of the simulation to ThingsBoard and passes dashboard commands back |
@@ -335,10 +333,11 @@ restarts. The first start creates everything in ThingsBoard automatically – yo
 If the stream breaks, or no message arrives for **5 seconds**, the bridge marks everything as disconnected
 (see below) and tries again every second.
 
-**Tag kinds and units** come from `config/plc_register_map.json`, a copy of Group 1's
-`specs/02_plc_register_map.json`. If Group 1 changes their register map, copy the new file:
-`cp ~/src/simulation/specs/02_plc_register_map.json config/plc_register_map.json`. If the bridge finds a tag that isn't
-in the file, it prints a warning.
+**Tag kinds and units** come from Group 1's register map. The bridge reads it straight from the simulation folder
+(`~/src/simulation/specs/02_plc_register_map.json`), so it's always the current version and there's no copy in our
+folder. At start it prints `Register map: 68 tags from …`. If your simulation is somewhere else, set `REGISTER_MAP`
+in `.env`. If the file can't be read, the bridge still runs: it prints a warning and guesses the kinds from the tag
+names (`P-` = pump, `MV-` = valve …).
 
 ### What you find in ThingsBoard
 

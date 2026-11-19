@@ -19,8 +19,8 @@ Start:  python scripts/bridge.py        (keep the terminal open, Ctrl+C to stop)
 
 Settings come from .env: TB_URL, TB_MQTT_PORT, HISTORIAN_URL and the tenant admin
 login (used once at start to create the gateway device "SWaT Bridge").
-Tag kinds and units come from config/plc_register_map.json (copy of Group 1's
-specs/02_plc_register_map.json).
+Tag kinds and units come from Group 1's register map, read directly from the simulation
+folder (default ~/src/simulation/specs/02_plc_register_map.json, or REGISTER_MAP in .env).
 """
 import json
 import os
@@ -29,6 +29,7 @@ import sys
 import threading
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import urlparse
 
 import paho.mqtt.client as mqtt
@@ -46,7 +47,9 @@ RECONNECT_SECONDS = 1.0
 FULL_REFRESH_SECONDS = 60      # resend everything, even unchanged values
 STATUS_LOG_SECONDS = 60
 CONTROL_COMMANDS = {"Start", "Stop", "Auto", "Manual", "Reset", "SetActuator"}
-REGISTER_MAP = ROOT / "config" / "plc_register_map.json"
+# The simulation is checked out next to the project folder (README section 8):
+#   ~/src/<project-folder>/dashboard  ->  ~/src/simulation
+DEFAULT_REGISTER_MAP = ROOT.parent.parent / "simulation" / "specs" / "02_plc_register_map.json"
 
 # Device type (= device profile in ThingsBoard) by tag kind from the register map
 PROFILE_BY_KIND = {
@@ -85,11 +88,25 @@ def utc_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def load_register_map(path=REGISTER_MAP) -> dict:
-    """tag_id -> register map entry (kind, unit, dataset_column, ...), plus the PLC id."""
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return {tag["tag_id"]: {**tag, "plc": plc_id}
-            for plc_id, plc in data["plcs"].items() for tag in plc["tags"]}
+def register_map_path() -> Path:
+    return Path(os.environ.get("REGISTER_MAP") or DEFAULT_REGISTER_MAP).expanduser()
+
+
+def load_register_map(path: Path | None = None) -> dict:
+    """tag_id -> register map entry (kind, unit, dataset_column, ...), plus the PLC id.
+    Returns {} (and warns) if the file can't be read - the bridge then guesses kinds from tag names."""
+    path = path or register_map_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        tags = {tag["tag_id"]: {**tag, "plc": plc_id}
+                for plc_id, plc in data["plcs"].items() for tag in plc["tags"]}
+    except (OSError, ValueError, KeyError, TypeError) as err:
+        log(f"WARNING: cannot read Group 1's register map at {path} ({err.__class__.__name__}). "
+            f"Tag kinds are guessed from the tag names instead. "
+            f"Set REGISTER_MAP in .env if the simulation is in another folder.")
+        return {}
+    log(f"Register map: {len(tags)} tags from {path}")
+    return tags
 
 
 def stream_url(api: str) -> str:
@@ -178,10 +195,10 @@ class Bridge:
         """Device profile and static attributes of a tag, from the register map."""
         entry = self.tags.get(tag_id)
         if entry is None:
-            if tag_id not in self.unknown_tags:
+            if self.tags and tag_id not in self.unknown_tags:   # empty map: already warned at start
                 self.unknown_tags.add(tag_id)
-                log(f"WARNING: {tag_id} is not in config/plc_register_map.json - "
-                    f"copy the current file from the simulation's specs/ folder")
+                log(f"WARNING: {tag_id} is not in Group 1's register map ({register_map_path()}) - "
+                    f"is the simulation folder up to date?")
             kind = KIND_BY_PREFIX.get(tag_id.split("-")[0], "sensor")
             entry = {"kind": kind, "unit": unit, "dataset_column": tag_id.replace("-", ""),
                      "data_type": None, "plc": plc}

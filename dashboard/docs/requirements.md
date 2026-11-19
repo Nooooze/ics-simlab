@@ -163,7 +163,7 @@ Every point of Group 1's handover (`docs/handovers/group-3-dashboard.md` on `mai
 | # | Handover requirement | Data (bridge) | UI (dashboard) |
 |---|---|---|---|
 | 1 | Use only the Historian API (no direct database / PLC reads) | ✅ only `WS /ws/live` and `POST /api/control` | – |
-| 2 | Render all 68 tags of PLC1-PLC6, with tag IDs, units and kinds from the register map | ✅ 68 devices; `kind`, `unit`, `plc`, `stage`, `dataset_column` attributes from `config/plc_register_map.json` | ☐ tag displays for all 68 tags |
+| 2 | Render all 68 tags of PLC1-PLC6, with tag IDs, units and kinds from the register map | ✅ 68 devices; `kind`, `unit`, `plc`, `stage`, `dataset_column` attributes from Group 1's `specs/02_plc_register_map.json` (read directly from the simulation folder) | ☐ tag displays for all 68 tags |
 | 3 | Subscribe to the 1 Hz WebSocket, reconnect, show a disconnected state | ✅ subscribes to `/ws/live`, reconnects every second, `connection` = Disconnected after a break or 5 s of silence | ☐ visible connection indicator |
 | 4 | Show per-tag `quality`, `source`, `observed_at`, plus overall `quality` and `historian_error` | ✅ all sent as telemetry | ☐ shown per tag and plant-wide |
 | 5 | Never show a retained value as healthy after a stale or failed poll | ✅ backend `Stale`/`Unavailable` passed through; on disconnect every tag → `Unavailable` | ☐ distinct style per quality (section 6) |
