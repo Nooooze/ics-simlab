@@ -183,10 +183,13 @@ the repository with a small script (`scripts/tbconfig.py`):
 **A normal working day:**
 
 ```bash
-# 1. Start
+# 1. Start ThingsBoard
 cd ~/src/<project-folder>/dashboard
 source .venv/bin/activate
 docker compose up -d
+
+# 1b. Optional: live data from the simulation (see section 8) – in a second terminal
+#     (cd ~/src/simulation && docker compose up -d)  and then  python scripts/bridge.py
 
 # 2. Get the latest work of your teammates
 git pull
@@ -223,6 +226,7 @@ A few tips for working in a team:
 | `docker compose up -d` | **Every** time you want to work (e.g. after restarting Windows) |
 | `python scripts/tbconfig.py import` | **Every** time after `git pull` |
 | `python scripts/tbconfig.py export` | **Every** time you changed something and want to save or share it |
+| `python scripts/bridge.py` | **Every** time you want live data from the simulation (keep the terminal open) |
 | `docker compose stop` | When you are done – your data stays |
 | `docker compose logs -f thingsboard-ce` | To see what ThingsBoard is doing (`Ctrl+C` to leave) |
 | `scripts/backup_db.sh` | Before anything risky – makes a full backup in `backups/` |
@@ -270,6 +274,7 @@ installation with `bootstrap` + `import`.
 | `dashboards/`, `device-profiles/` | The exported dashboards and device profiles – created by `export` |
 | `widgets/` | Our **own** widgets. `export` does not save self-made widgets, so export them by hand: in ThingsBoard open *Resources → Widgets library*, select the widget bundle → *Export* and save the JSON file here. To load it: *Widgets library → + → Import widget bundle*. |
 | `scripts/tbconfig.py` | The export / import / bootstrap script |
+| `scripts/bridge.py` | Sends the live data of the simulation to ThingsBoard and passes dashboard commands back |
 | `scripts/backup_db.sh`, `restore_db.sh` | Full database backup and restore |
 | `scripts/tag_table.py` | Lists all values of the running simulation as a table |
 | `docs/` | Documentation, e.g. `requirements.md` |
@@ -281,27 +286,78 @@ installation with `bootstrap` + `import`.
 
 ## 8. Connection to the simulation
 
-*(Work in progress – see `docs/requirements.md`, open question 1.)*
+The plant simulation (Group 1) is on the `main` branch. It offers all its values through the **Historian API**
+on `http://127.0.0.1:8000` (documentation: http://127.0.0.1:8000/docs). ThingsBoard can't read this API
+directly, so our **bridge** (`scripts/bridge.py`) sits in between:
 
-Group 1 runs the plant simulation from their own repository. It offers its data through the **Historian API**:
-
-| What | Address |
-|------|---------|
-| All current values (68 tags of PLC1–PLC6) | `http://127.0.0.1:8000/api/state` |
-| Live stream (every second) | `ws://127.0.0.1:8000/ws/live` |
-| Send commands (Start, Stop, Auto, …) | `POST http://127.0.0.1:8000/api/control` |
-| API documentation | `http://127.0.0.1:8000/docs` |
-
-ThingsBoard can't read this API directly. A small "bridge" program (planned) will forward the values to
-ThingsBoard and send the operator's commands back to the simulation.
-
-Check whether the simulation is running:
-
-```bash
-scripts/tag_table.py
+```
+Simulation (Historian API)  ──every second──▶  bridge.py  ──MQTT──▶  ThingsBoard
+                            ◀── commands ────             ◀─ RPC ───  (dashboard buttons)
 ```
 
-It prints all values as a table. The address of the API is `HISTORIAN_URL` in your `.env`.
+### Start the simulation
+
+The first time, put the `main` branch into its own folder next to the project and start it:
+
+```bash
+cd ~/src/<project-folder>
+git worktree add --detach ../simulation origin/main
+cd ../simulation
+docker compose build historian      # builds the image once (takes a few minutes)
+docker compose up -d
+```
+
+After that, `cd ~/src/simulation && docker compose up -d` is enough. To get a newer version of the simulation:
+`git fetch && git checkout --detach origin/main && docker compose build historian && docker compose up -d`.
+
+Check that it runs: `scripts/tag_table.py` (in the `dashboard` folder) prints all 68 values as a table.
+
+### Start the bridge
+
+```bash
+cd ~/src/<project-folder>/dashboard
+source .venv/bin/activate
+pip install -r scripts/requirements.txt   # only once, if you set up the venv before the bridge existed
+python scripts/bridge.py
+```
+
+Keep this terminal open; `Ctrl+C` stops the bridge. It reconnects by itself if the simulation or ThingsBoard
+restarts. The first start creates everything in ThingsBoard automatically – you don't create devices by hand.
+
+### What you find in ThingsBoard
+
+| Device | Type (device profile) | Telemetry (live values) | Attributes |
+|--------|-----------------------|-------------------------|------------|
+| One per tag, e.g. `LIT-101`, `P-101` (68 devices) | `SWaT Sensor`, `SWaT Pump`, `SWaT Valve`, `SWaT Switch`, `SWaT UV` | `value`, `state` (e.g. Running/Closed), `alarm` (Normal/LL/L/H/HH/Triggered), `quality` (Good/Stale/Unavailable/…), `source` (CIP/Modbus) | `plc` (PLC1…), `stage` (P1…P6), `unit` |
+| `SWaT Plant` | `SWaT Plant` | `plant_mode` (Auto/Manual), `status` (Normal/Attack), `ids_alert`, `quality`, `connection` (Connected/Disconnected), `active_alarms`, `tags_not_good`, `historian_error` | |
+| `SWaT Bridge` | – | The gateway itself. Don't delete it. | |
+
+Tips for building widgets:
+
+- **"All pumps"** etc.: entity alias of type *Entity type → Device*, filtered by device type `SWaT Pump`.
+- **One stage** (e.g. P1): filter by the `stage` attribute.
+- If the simulation is not reachable, the bridge sets `connection = Disconnected` and every tag's
+  `quality = Unavailable`. Show this clearly – an old number must not look like a live value.
+
+### Operator buttons (Start, Stop, …)
+
+Buttons send an **RPC command** to the device `SWaT Plant`, method `control`. The parameters are passed to the
+simulation unchanged, for example:
+
+| Button | RPC params |
+|--------|------------|
+| Start (automatic) | `{"command": "Start", "plant_mode": "Auto"}` |
+| Stop | `{"command": "Stop"}` |
+| Manual mode | `{"command": "Manual"}` |
+| Reset | `{"command": "Reset"}` |
+| Open valve MV-101 (only in Manual) | `{"command": "SetActuator", "tag_id": "MV-101", "value": 2}` (`1` = stop/close, `2` = run/open) |
+
+The answer of the simulation comes back to the widget (`ok`, plus `detail` and `http_status` on errors –
+e.g. `409` when `SetActuator` is used outside Manual mode). Show errors to the operator.
+
+> Good to know: after `Start` the plant often does **nothing visible** – the automatic control only acts
+> when a tank level crosses its limits (e.g. MV-101 opens when `LIT-101` ≤ 500 mm and closes at ≥ 800 mm).
+> To see things move, switch to Manual and open a valve.
 
 ---
 
@@ -318,6 +374,10 @@ It prints all values as a table. The address of the API is `HISTORIAN_URL` in yo
 | Accounts and dashboards are gone | Check with `docker volume ls` that `tb-postgres-data` still exists. Get them back with a backup from `backups/` or with `bootstrap` + `import`. |
 | "Cannot connect to the Docker daemon" | Docker isn't running. Docker Engine: `sudo systemctl start docker`. Docker Desktop: start the app. |
 | `permission denied` on the Docker socket | `sudo usermod -aG docker $USER`, then `wsl --shutdown` in PowerShell and reopen Ubuntu. |
+| `bridge.py`: `No module named 'paho'` | Run `pip install -r scripts/requirements.txt` in the activated venv. |
+| `bridge.py`: "Simulation not reachable" | Start the simulation (`cd ~/src/simulation && docker compose up -d`). The bridge keeps retrying. |
+| `bridge.py`: "Login failed" | Run `bootstrap` first, and check `TB_TENANT_ADMIN_PASSWORD` in `.env`. |
+| Simulation build fails with `image ... already exists` | Build only once: `docker compose build historian`, then `docker compose up -d`. |
 | `tag_table.py`: "Cannot reach the Historian API" | Group 1's simulation isn't running, or `HISTORIAN_URL` in `.env` is wrong. |
 | `bash\r: No such file or directory` or `Permission denied` when running a script | The project was cloned with Git for Windows. Clone it again **in the Ubuntu terminal** (see [Step 1](#step-1--get-the-code)). |
 
