@@ -29,7 +29,7 @@ Time needed: about 20–30 minutes.
 ## 0. The idea in one picture
 
 ```
-Simulation (Group 1)  ──values every second──▶  bridge.py  ──▶  ThingsBoard (our dashboard)
+Simulation (Group 1)  ──live stream, every second──▶  bridge.py  ──▶  ThingsBoard (our dashboard)
                       ◀──── commands ─────────             ◀──  buttons in the dashboard
 ```
 
@@ -134,9 +134,9 @@ python scripts/bridge.py
 ✅ **Expected:**
 
 ```
-23:10:01  Simulation: http://127.0.0.1:8000   ThingsBoard: http://localhost:8080 (MQTT port 1883)
+23:10:01  Simulation: ws://127.0.0.1:8000/ws/live (commands: http://127.0.0.1:8000/api/control)   ThingsBoard: http://localhost:8080 (MQTT port 1883)
 23:10:01  Created gateway device 'SWaT Bridge' in ThingsBoard      ← only the very first time
-23:10:01  Receiving data from the simulation at http://127.0.0.1:8000
+23:10:01  Receiving live data from the simulation at ws://127.0.0.1:8000/ws/live
 23:10:01  Connected to ThingsBoard MQTT at localhost:1883
 ```
 
@@ -182,6 +182,7 @@ Every minute it prints a status line: `Running: 69 devices, ... device updates s
 | `alarm` | `Normal`, `LL`, `L`, `H`, `HH` (low-low … high-high) or `Triggered` |
 | `quality` | `Good`, `Stale`, `Degraded`, `Unavailable`, `Uninitialized` – is the value really live? |
 | `source` | `CIP` or `Modbus` – which industrial protocol the value was read with |
+| `observed_at` | When the value was really read from the PLC (UTC) |
 
 ---
 
@@ -341,7 +342,7 @@ docker compose stop historian
 ```
 
 ✅ **Expected:**
-- **Terminal 2 (bridge):** `Simulation not reachable at http://127.0.0.1:8000 ... Retrying every second ...`
+- **Terminal 2 (bridge):** `Simulation stream not available at ws://127.0.0.1:8000/ws/live ... Reconnecting every second ...`
 - **ThingsBoard:** `SWaT Plant` → `connection` = **Disconnected**, `quality` = **Unavailable**;
   `LIT-101` → `quality` = **Unavailable**
 
@@ -351,7 +352,7 @@ docker compose stop historian
 docker compose start historian
 ```
 
-✅ **Expected:** bridge prints `Receiving data from the simulation`, `connection` = **Connected** again.
+✅ **Expected:** bridge prints `Receiving live data from the simulation`, `connection` = **Connected** again.
 
 ⚠️ After a restart the plant is **stopped** again – send Start (or the Manual recipe from section 6) again.
 
@@ -378,7 +379,7 @@ so it doesn't end up in Git.
 | ✓ | Test |
 |---|------|
 | ☐ | `tag_table.py` shows 68 tags |
-| ☐ | Bridge prints "Receiving data" and "Connected to ThingsBoard" |
+| ☐ | Bridge prints "Receiving live data" and "Connected to ThingsBoard" |
 | ☐ | 70 devices in ThingsBoard |
 | ☐ | Manual + pump P-101 → `LIT-101` falls, `LIT-301` rises |
 | ☐ | Test chart moves |

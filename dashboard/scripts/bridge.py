@@ -3,17 +3,24 @@
 bridge.py - connects Group 1's simulation (Historian API) with ThingsBoard.
 
 What it does
-  1. Every second it reads all values from the Historian API (GET /api/state).
-  2. It sends them to ThingsBoard over MQTT, as a ThingsBoard "gateway":
+  1. It subscribes to the Historian's live stream (WebSocket /ws/live). The simulation
+     pushes the complete plant state once per second.
+  2. It sends every state to ThingsBoard over MQTT, as a ThingsBoard "gateway":
        - one device per tag, e.g. "LIT-101"   (68 devices, created automatically)
        - one device "SWaT Plant" for plant-wide values (mode, status, quality, ...)
   3. It receives operator commands from the dashboard (RPC to "SWaT Plant") and
      forwards them to the simulation (POST /api/control).
 
+If the stream breaks, or no message arrives for a few seconds, every device is marked
+"Unavailable" and the plant "Disconnected" - an old number never looks like live data.
+The bridge reconnects automatically every second.
+
 Start:  python scripts/bridge.py        (keep the terminal open, Ctrl+C to stop)
 
 Settings come from .env: TB_URL, TB_MQTT_PORT, HISTORIAN_URL and the tenant admin
 login (used once at start to create the gateway device "SWaT Bridge").
+Tag kinds and units come from config/plc_register_map.json (copy of Group 1's
+specs/02_plc_register_map.json).
 """
 import json
 import os
@@ -21,46 +28,75 @@ import signal
 import sys
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 import paho.mqtt.client as mqtt
 import requests
 import yaml
+from websockets.exceptions import WebSocketException
+from websockets.sync.client import connect as ws_connect
 
 from tbconfig import ROOT, TB, ApiError, load_dotenv, secret
 
 GATEWAY_NAME = "SWaT Bridge"
 PLANT_DEVICE = "SWaT Plant"
-POLL_SECONDS = 1.0
+STREAM_TIMEOUT_SECONDS = 5.0   # the stream sends every second; silence this long = disconnected
+RECONNECT_SECONDS = 1.0
 FULL_REFRESH_SECONDS = 60      # resend everything, even unchanged values
 STATUS_LOG_SECONDS = 60
 CONTROL_COMMANDS = {"Start", "Stop", "Auto", "Manual", "Reset", "SetActuator"}
+REGISTER_MAP = ROOT / "config" / "plc_register_map.json"
 
-# Device type (= device profile in ThingsBoard) by tag prefix
-TYPES = {
-    "P": "SWaT Pump",
-    "MV": "SWaT Valve",
-    "UV": "SWaT UV",
-    "LS": "SWaT Switch", "PSH": "SWaT Switch", "PSL": "SWaT Switch", "DPSH": "SWaT Switch",
+# Device type (= device profile in ThingsBoard) by tag kind from the register map
+PROFILE_BY_KIND = {
+    "pump": "SWaT Pump",
+    "motorized_valve": "SWaT Valve",
+    "uv_unit": "SWaT UV",
+    "level_switch": "SWaT Switch",
+    "pressure_switch": "SWaT Switch",
+    "sensor": "SWaT Sensor",
 }
-DEFAULT_TYPE = "SWaT Sensor"   # LIT, FIT, AIT, PIT, DPIT
+ACTUATOR_KINDS = {"pump", "motorized_valve", "uv_unit"}   # the only tags SetActuator accepts
+# Fallback if a tag is not in the register map: guess the kind from its name
+KIND_BY_PREFIX = {"P": "pump", "MV": "motorized_valve", "UV": "uv_unit",
+                  "LS": "level_switch", "PSH": "pressure_switch", "PSL": "pressure_switch",
+                  "DPSH": "pressure_switch"}
 PLANT_TYPE = "SWaT Plant"
+
+# What the operator should read when the simulation rejects a command (Historian API reference)
+HTTP_MEANING = {
+    400: "The tag is not an actuator that can be set.",
+    409: "Pumps and valves can only be set in Manual mode.",
+    422: "Invalid command: tag_id and a value of 1 (stop/close) or 2 (run/open) are required.",
+    503: "The simulation could not write to one or more PLCs.",
+}
 
 
 def log(msg: str) -> None:
     print(f"{datetime.now():%H:%M:%S}  {msg}", flush=True)
 
 
-def tag_type(tag_id: str) -> str:
-    return TYPES.get(tag_id.split("-")[0], DEFAULT_TYPE)
+def now_ms() -> int:
+    return int(time.time() * 1000)
 
 
-def to_ms(iso: str) -> int:
-    try:
-        return int(datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp() * 1000)
-    except (AttributeError, ValueError):
-        return int(time.time() * 1000)
+def utc_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def load_register_map(path=REGISTER_MAP) -> dict:
+    """tag_id -> register map entry (kind, unit, dataset_column, ...), plus the PLC id."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {tag["tag_id"]: {**tag, "plc": plc_id}
+            for plc_id, plc in data["plcs"].items() for tag in plc["tags"]}
+
+
+def stream_url(api: str) -> str:
+    """http://host:8000 -> ws://host:8000/ws/live"""
+    parsed = urlparse(api)
+    scheme = "wss" if parsed.scheme == "https" else "ws"
+    return f"{scheme}://{parsed.netloc}{parsed.path.rstrip('/')}/ws/live"
 
 
 # ----------------------------------------------------------------------------- ThingsBoard setup
@@ -84,19 +120,23 @@ def gateway_token(url: str) -> str:
 
 # ----------------------------------------------------------------------------- bridge
 class Bridge:
-    def __init__(self):
+    def __init__(self, register_map: dict | None = None):
         self.tb_url = os.environ.get("TB_URL", "http://localhost:8080")
         self.mqtt_host = urlparse(self.tb_url).hostname or "localhost"
         self.mqtt_port = int(os.environ.get("TB_MQTT_PORT", "1883"))
         self.api = os.environ.get("HISTORIAN_URL", "http://127.0.0.1:8000").rstrip("/")
+        self.ws_url = stream_url(self.api)
+        self.tags = register_map if register_map is not None else load_register_map()
+        self.unknown_tags = set()      # tags in the live data but not in the register map
         self.http = requests.Session()
         self.client = None
         self.connected_devices = set()
         self.last_sent = {}            # device -> values dict last sent
         self.last_full = 0.0
-        self.api_ok = None             # None = unknown, True/False = last poll result
+        self.api_ok = None             # None = unknown, True/False = stream state
         self.stop = threading.Event()
         self.sent_updates = 0
+        self.last_status_log = time.time()
 
     # --- MQTT
     def start_mqtt(self, token: str) -> None:
@@ -134,6 +174,25 @@ class Bridge:
         self.publish("v1/gateway/attributes", {name: attributes})
         self.connected_devices.add(name)
 
+    def tag_info(self, tag_id: str, plc: str, unit) -> tuple[str, dict]:
+        """Device profile and static attributes of a tag, from the register map."""
+        entry = self.tags.get(tag_id)
+        if entry is None:
+            if tag_id not in self.unknown_tags:
+                self.unknown_tags.add(tag_id)
+                log(f"WARNING: {tag_id} is not in config/plc_register_map.json - "
+                    f"copy the current file from the simulation's specs/ folder")
+            kind = KIND_BY_PREFIX.get(tag_id.split("-")[0], "sensor")
+            entry = {"kind": kind, "unit": unit, "dataset_column": tag_id.replace("-", ""),
+                     "data_type": None, "plc": plc}
+        kind = entry["kind"]
+        return PROFILE_BY_KIND.get(kind, "SWaT Sensor"), {
+            "tag_id": tag_id, "plc": plc, "stage": "P" + plc[-1],
+            "kind": kind, "unit": entry.get("unit") or unit,
+            "dataset_column": entry.get("dataset_column"), "data_type": entry.get("data_type"),
+            "controllable": kind in ACTUATOR_KINDS,
+        }
+
     # --- operator commands from the dashboard (RPC)
     def on_message(self, client, userdata, msg):
         try:
@@ -160,6 +219,7 @@ class Bridge:
             reply = {"ok": False, "error": f"Unknown command '{command}'. "
                                            f"Allowed: {', '.join(sorted(CONTROL_COMMANDS))}"}
         else:
+            # Sent exactly once. Operator writes are never retried automatically.
             try:
                 r = self.http.post(f"{self.api}/api/control", json=body, timeout=10)
                 try:
@@ -170,28 +230,72 @@ class Bridge:
                     reply = {"detail": reply}
                 reply.setdefault("ok", r.ok)
                 reply["http_status"] = r.status_code
+                if not r.ok:
+                    reply["message"] = HTTP_MEANING.get(r.status_code, "The simulation rejected the command.")
+                    if command in ("Stop", "Reset") and r.status_code == 503:
+                        reply["partial"] = True
+                        reply["message"] = (f"{command} was only PARTLY done: reachable equipment was "
+                                            f"stopped, but not all PLCs answered. The plant is NOT "
+                                            f"completely stopped.")
             except requests.RequestException as err:
-                reply = {"ok": False, "error": f"Simulation not reachable: {err}"}
+                reply = {"ok": False, "error": f"Simulation not reachable: {err}",
+                         "message": "The simulation is not reachable. The command was not executed."}
         log(f"Command {body} -> {'OK' if reply.get('ok') else 'FAILED'} {reply.get('http_status', '')}")
         self.publish("v1/gateway/rpc", {"device": device, "id": rpc_id, "data": reply})
+        self.report_command(body, reply)
 
-    # --- polling the simulation
-    def poll_once(self) -> None:
+    def report_command(self, body: dict, reply: dict) -> None:
+        """Remember the last command on 'SWaT Plant', so the dashboard can show its result.
+        An OK only means the simulation accepted it - the next live values show the real effect."""
+        if reply.get("ok"):
+            result = "OK"
+        elif reply.get("partial"):
+            result = "PARTIAL"
+        else:
+            result = "FAILED"
+        detail = reply.get("message") or reply.get("error") or ""
+        if not reply.get("ok") and reply.get("detail"):
+            detail = f"{detail} ({json.dumps(reply['detail']) if not isinstance(reply['detail'], str) else reply['detail']})"
+        target = f" {body.get('tag_id')}={body.get('value')}" if body.get("command") == "SetActuator" else ""
+        self.ensure_device(PLANT_DEVICE, PLANT_TYPE, {"description": "SWaT plant (Group 1 simulation)"})
+        self.publish("v1/gateway/telemetry", {PLANT_DEVICE: [{"ts": now_ms(), "values": {
+            "last_command": f"{body.get('command')}{target}",
+            "last_command_result": result,
+            "last_command_http_status": reply.get("http_status", 0),
+            "last_command_detail": detail[:500],
+            "last_command_at": utc_iso(),
+        }}]})
+
+    # --- the live stream from the simulation
+    def stream_once(self) -> None:
+        """Connect to /ws/live and forward every message until the stream breaks."""
         try:
-            r = self.http.get(f"{self.api}/api/state", timeout=5)
-            r.raise_for_status()
-            state = r.json()
-        except (requests.RequestException, ValueError) as err:
-            if self.api_ok is not False:
-                log(f"Simulation not reachable at {self.api} ({err.__class__.__name__}). "
-                    f"Is it running? Retrying every second ...")
-            self.api_ok = False
-            self.send_disconnected()
-            return
-        if self.api_ok is not True:
-            log(f"Receiving data from the simulation at {self.api}")
-        self.api_ok = True
-        self.send_state(state)
+            with ws_connect(self.ws_url, open_timeout=5, close_timeout=1) as ws:
+                while not self.stop.is_set():
+                    try:
+                        message = ws.recv(timeout=STREAM_TIMEOUT_SECONDS)
+                    except TimeoutError:
+                        self.mark_disconnected(f"no data for {STREAM_TIMEOUT_SECONDS:.0f} s")
+                        return
+                    try:
+                        state = json.loads(message)
+                    except ValueError:
+                        log("Ignored a message from the simulation that is not valid JSON")
+                        continue
+                    if self.api_ok is not True:
+                        log(f"Receiving live data from the simulation at {self.ws_url}")
+                    self.api_ok = True
+                    self.send_state(state)
+                    self.status_log()
+        except (OSError, WebSocketException) as err:
+            self.mark_disconnected(err.__class__.__name__)
+
+    def mark_disconnected(self, reason: str) -> None:
+        if self.api_ok is not False:
+            log(f"Simulation stream not available at {self.ws_url} ({reason}). "
+                f"Is it running? Reconnecting every second ...")
+        self.api_ok = False
+        self.send_disconnected()
 
     def send_values(self, device: str, ts: int, values: dict, full: bool) -> dict | None:
         if not full and self.last_sent.get(device) == values:
@@ -204,7 +308,8 @@ class Bridge:
         full = now - self.last_full >= FULL_REFRESH_SECONDS
         if full:
             self.last_full = now
-        ts = to_ms(state.get("timestamp"))
+        # Time of arrival. The time each value was really read is in "observed_at".
+        ts = int(now * 1000)
         telemetry = {}
 
         alarms = bad = total = 0
@@ -213,16 +318,18 @@ class Bridge:
                 total += 1
                 alarms += t.get("alarm") not in (None, "Normal")
                 bad += t.get("quality") != "Good"
-                self.ensure_device(tag_id, tag_type(tag_id), {
-                    "plc": plc, "stage": "P" + plc[-1], "unit": t.get("unit"), "tag_id": tag_id})
+                profile, attributes = self.tag_info(tag_id, plc, t.get("unit"))
+                self.ensure_device(tag_id, profile, attributes)
                 values = {"value": t.get("value"), "state": t.get("state"), "alarm": t.get("alarm"),
-                          "quality": t.get("quality"), "source": t.get("source")}
+                          "quality": t.get("quality"), "source": t.get("source") or "",
+                          "observed_at": t.get("observed_at") or ""}
                 telemetry.update(self.send_values(tag_id, ts, values, full) or {})
 
         self.ensure_device(PLANT_DEVICE, PLANT_TYPE, {"description": "SWaT plant (Group 1 simulation)"})
         plant = {"plant_mode": state.get("plant_mode"), "status": state.get("status"),
                  "ids_alert": state.get("ids_alert"), "quality": state.get("quality"),
                  "historian_error": state.get("historian_error") or "",
+                 "timestamp": state.get("timestamp") or "",
                  "connection": "Connected", "active_alarms": alarms,
                  "tags_not_good": bad, "tag_count": total}
         telemetry.update(self.send_values(PLANT_DEVICE, ts, plant, full) or {})
@@ -233,7 +340,7 @@ class Bridge:
 
     def send_disconnected(self) -> None:
         """Simulation unreachable: never leave old numbers looking like healthy live data."""
-        ts = int(time.time() * 1000)
+        ts = now_ms()
         telemetry = {}
         for device in list(self.last_sent):
             if device == PLANT_DEVICE:
@@ -249,23 +356,23 @@ class Bridge:
             self.publish("v1/gateway/telemetry", telemetry)
 
     # --- main loop
+    def status_log(self) -> None:
+        if time.time() - self.last_status_log >= STATUS_LOG_SECONDS:
+            log(f"Running: {len(self.connected_devices)} devices, "
+                f"{self.sent_updates} device updates sent in the last minute")
+            self.sent_updates = 0
+            self.last_status_log = time.time()
+
     def run(self) -> None:
-        last_log = time.time()
         while not self.stop.is_set():
-            started = time.time()
-            self.poll_once()
-            if time.time() - last_log >= STATUS_LOG_SECONDS:
-                log(f"Running: {len(self.connected_devices)} devices, "
-                    f"{self.sent_updates} device updates sent in the last minute")
-                self.sent_updates = 0
-                last_log = time.time()
-            self.stop.wait(max(0.0, POLL_SECONDS - (time.time() - started)))
+            self.stream_once()
+            self.status_log()
+            self.stop.wait(RECONNECT_SECONDS)
 
     def shutdown(self) -> None:
         self.stop.set()
         if self.client:
-            ts = int(time.time() * 1000)
-            self.publish("v1/gateway/telemetry", {PLANT_DEVICE: [{"ts": ts, "values": {
+            self.publish("v1/gateway/telemetry", {PLANT_DEVICE: [{"ts": now_ms(), "values": {
                 "connection": "Bridge stopped", "quality": "Unavailable"}}]})
             time.sleep(0.5)
             self.client.loop_stop()
@@ -275,7 +382,8 @@ class Bridge:
 def main() -> int:
     load_dotenv(ROOT / ".env")
     bridge = Bridge()
-    log(f"Simulation: {bridge.api}   ThingsBoard: {bridge.tb_url} (MQTT port {bridge.mqtt_port})")
+    log(f"Simulation: {bridge.ws_url} (commands: {bridge.api}/api/control)   "
+        f"ThingsBoard: {bridge.tb_url} (MQTT port {bridge.mqtt_port})")
     try:
         token = gateway_token(bridge.tb_url)
     except (ApiError, requests.RequestException) as err:

@@ -1,3 +1,4 @@
 requests>=2.31
 PyYAML>=6.0
 paho-mqtt>=2.0
+websockets>=13.0

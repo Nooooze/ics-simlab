@@ -271,6 +271,7 @@ installation with `bootstrap` + `import`.
 | `docker-compose.yml` | Starts ThingsBoard and its database |
 | `.env.example` → `.env` | Your personal settings and passwords (`.env` is not uploaded to Git) |
 | `config/thingsboard.yaml` | Which tenant, customer and accounts `bootstrap` creates (no passwords) |
+| `config/plc_register_map.json` | Copy of Group 1's register map (tag kinds, units) – used by the bridge |
 | `dashboards/`, `device-profiles/` | The exported dashboards and device profiles – created by `export` |
 | `widgets/` | Our **own** widgets. `export` does not save self-made widgets, so export them by hand: in ThingsBoard open *Resources → Widgets library*, select the widget bundle → *Export* and save the JSON file here. To load it: *Widgets library → + → Import widget bundle*. |
 | `scripts/tbconfig.py` | The export / import / bootstrap script |
@@ -291,9 +292,13 @@ on `http://127.0.0.1:8000` (documentation: http://127.0.0.1:8000/docs). ThingsBo
 directly, so our **bridge** (`scripts/bridge.py`) sits in between:
 
 ```
-Simulation (Historian API)  ──every second──▶  bridge.py  ──MQTT──▶  ThingsBoard
-                            ◀── commands ────             ◀─ RPC ───  (dashboard buttons)
+Simulation (Historian API)  ── live stream (WebSocket /ws/live, 1 Hz) ──▶  bridge.py  ──MQTT──▶  ThingsBoard
+                            ◀── commands (POST /api/control) ──────────             ◀─ RPC ───  (dashboard buttons)
 ```
+
+The bridge **subscribes** to the Historian's live stream, as Group 1's handover asks
+(`docs/handovers/group-3-dashboard.md` on `main`). The simulation pushes every new state, and the bridge doesn't
+have to ask for it. Commands go the other way through `POST /api/control`.
 
 ### Start the simulation
 
@@ -317,19 +322,30 @@ Check that it runs: `scripts/tag_table.py` (in the `dashboard` folder) prints al
 ```bash
 cd ~/src/<project-folder>/dashboard
 source .venv/bin/activate
-pip install -r scripts/requirements.txt   # only once, if you set up the venv before the bridge existed
+pip install -r scripts/requirements.txt   # once, and again whenever the file changes (e.g. websockets was added)
 python scripts/bridge.py
 ```
 
+✅ Expected: `Receiving live data from the simulation at ws://127.0.0.1:8000/ws/live` and
+`Connected to ThingsBoard MQTT at localhost:1883`.
+
 Keep this terminal open; `Ctrl+C` stops the bridge. It reconnects by itself if the simulation or ThingsBoard
 restarts. The first start creates everything in ThingsBoard automatically – you don't create devices by hand.
+
+If the stream breaks, or no message arrives for **5 seconds**, the bridge marks everything as disconnected
+(see below) and tries again every second.
+
+**Tag kinds and units** come from `config/plc_register_map.json`, a copy of Group 1's
+`specs/02_plc_register_map.json`. If Group 1 changes their register map, copy the new file:
+`cp ~/src/simulation/specs/02_plc_register_map.json config/plc_register_map.json`. If the bridge finds a tag that isn't
+in the file, it prints a warning.
 
 ### What you find in ThingsBoard
 
 | Device | Type (device profile) | Telemetry (live values) | Attributes |
 |--------|-----------------------|-------------------------|------------|
-| One per tag, e.g. `LIT-101`, `P-101` (68 devices) | `SWaT Sensor`, `SWaT Pump`, `SWaT Valve`, `SWaT Switch`, `SWaT UV` | `value`, `state` (e.g. Running/Closed), `alarm` (Normal/LL/L/H/HH/Triggered), `quality` (Good/Stale/Unavailable/…), `source` (CIP/Modbus) | `plc` (PLC1…), `stage` (P1…P6), `unit` |
-| `SWaT Plant` | `SWaT Plant` | `plant_mode` (Auto/Manual), `status` (Normal/Attack), `ids_alert`, `quality`, `connection` (Connected/Disconnected), `active_alarms`, `tags_not_good`, `historian_error` | |
+| One per tag, e.g. `LIT-101`, `P-101` (68 devices) | `SWaT Sensor`, `SWaT Pump`, `SWaT Valve`, `SWaT Switch`, `SWaT UV` (from the tag's `kind` in the register map) | `value`, `state` (e.g. Running/Closed), `alarm` (Normal/LL/L/H/HH/Triggered), `quality` (Uninitialized/Good/Degraded/Stale/Unavailable), `source` (CIP/Modbus), `observed_at` (when the value was really read from the PLC) | `plc` (PLC1…), `stage` (P1…P6), `kind` (pump, motorized_valve, sensor, …), `unit`, `dataset_column`, `data_type`, `controllable` (`true` for pumps, valves, UV – the only tags `SetActuator` accepts) |
+| `SWaT Plant` | `SWaT Plant` | `plant_mode` (Auto/Manual), `status` (Normal/Attack), `ids_alert`, `quality`, `historian_error`, `timestamp`, `connection` (Connected/Disconnected/Bridge stopped), `active_alarms`, `tags_not_good`, `tag_count`; after each command: `last_command`, `last_command_result` (OK/FAILED/PARTIAL), `last_command_http_status`, `last_command_detail`, `last_command_at` | |
 | `SWaT Bridge` | – | The gateway itself. Don't delete it. | |
 
 Tips for building widgets:
@@ -338,6 +354,9 @@ Tips for building widgets:
 - **One stage** (e.g. P1): filter by the `stage` attribute.
 - If the simulation is not reachable, the bridge sets `connection = Disconnected` and every tag's
   `quality = Unavailable`. Show this clearly – an old number must not look like a live value.
+- `observed_at` and `quality` belong to **each tag**. A tag can be `Stale` while the plant is `Connected`.
+- The API does **not** say whether the plant is started or stopped, only `plant_mode`. A fresh simulation begins
+  **stopped**.
 
 ### Operator buttons (Start, Stop, …)
 
@@ -352,8 +371,21 @@ simulation unchanged, for example:
 | Reset | `{"command": "Reset"}` |
 | Open valve MV-101 (only in Manual) | `{"command": "SetActuator", "tag_id": "MV-101", "value": 2}` (`1` = stop/close, `2` = run/open) |
 
-The answer of the simulation comes back to the widget (`ok`, plus `detail` and `http_status` on errors –
-e.g. `409` when `SetActuator` is used outside Manual mode). Show errors to the operator.
+The answer of the simulation comes back to the widget: `ok`, plus `http_status`, `detail` and a readable `message`
+on errors. The same result is also stored on `SWaT Plant` as `last_command_…`, so a widget can show it.
+
+| HTTP | Meaning (`message`) |
+|------|---------------------|
+| `400` | The tag is not an actuator that can be set |
+| `409` | `SetActuator` outside Manual mode |
+| `422` | Invalid command, or a value other than `1`/`2` |
+| `503` | A PLC write failed. For **Stop/Reset** the answer also has `partial: true`: the plant is **not** completely stopped. Show it as a failure, never as "stopped" |
+
+Rules from Group 1's handover:
+- `OK` only means the simulation **accepted** the command. Check the effect in the next live values.
+- Commands are sent **once**. Neither the bridge nor a widget may retry an operator command automatically.
+- Enable `SetActuator` buttons only when `plant_mode` = `Manual`, and only for devices with `controllable` = `true`.
+- **Reset** stops the equipment and clears `ids_alert` and the `FIT-502` latch, but **does not empty the tanks**.
 
 > Good to know: after `Start` the plant often does **nothing visible** – the automatic control only acts
 > when a tank level crosses its limits (e.g. MV-101 opens when `LIT-101` ≤ 500 mm and closes at ≥ 800 mm).
@@ -375,7 +407,8 @@ e.g. `409` when `SetActuator` is used outside Manual mode). Show errors to the o
 | "Cannot connect to the Docker daemon" | Docker isn't running. Docker Engine: `sudo systemctl start docker`. Docker Desktop: start the app. |
 | `permission denied` on the Docker socket | `sudo usermod -aG docker $USER`, then `wsl --shutdown` in PowerShell and reopen Ubuntu. |
 | `bridge.py`: `No module named 'paho'` | Run `pip install -r scripts/requirements.txt` in the activated venv. |
-| `bridge.py`: "Simulation not reachable" | Start the simulation (`cd ~/src/simulation && docker compose up -d`). The bridge keeps retrying. |
+| `bridge.py`: "Simulation stream not available" | Start the simulation (`cd ~/src/simulation && docker compose up -d`). The bridge keeps retrying. |
+| `bridge.py`: `No module named 'websockets'` | Run `pip install -r scripts/requirements.txt` in the activated venv. |
 | `bridge.py`: "Login failed" | Run `bootstrap` first, and check `TB_TENANT_ADMIN_PASSWORD` in `.env`. |
 | Simulation build fails with `image ... already exists` | Build only once: `docker compose build historian`, then `docker compose up -d`. |
 | `tag_table.py`: "Cannot reach the Historian API" | Group 1's simulation isn't running, or `HISTORIAN_URL` in `.env` is wrong. |
