@@ -58,7 +58,7 @@ Briefly applied a hard CPU limit (10% of one core) to `plc2` and `historian` via
 
 ## Mitigation test: per-source rate limiting (`iptables` hashlimit) — adopted
 
-A per-source rate limit is more targeted than the CPU cap: it throttles traffic from a source IP once it exceeds a threshold, so normal low-volume polling stays unaffected while a flood from one attacker gets dropped. Implemented as two `iptables` rules (one per target) on the Docker host, outside the repo/`docker-compose.yml` — this is a host-level firewall configuration, not a code change.
+A per-source rate limit is more targeted than the CPU cap: it throttles traffic from a source IP once it exceeds a threshold, so normal low-volume polling stays unaffected while a flood from one attacker gets dropped. Implemented as two `iptables` rules (one per target), applied via `mitigation/apply_rate_limit.sh` on the Docker host — this is a host-level firewall configuration, not a change to `docker-compose.yml`, so the rules must be (re-)applied on the host with `sudo ./mitigation/apply_rate_limit.sh` whenever the environment is rebuilt.
 
 ### PLC2, uncapped vs. rate-limited
 
