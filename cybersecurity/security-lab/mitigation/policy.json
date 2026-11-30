@@ -1,0 +1,26 @@
+{
+  "_comment": "Modbus firewall policy for the SWaT twin, protecting PLC1. In this testbed NO legitimate client writes a PLC over Modbus (control logic writes the shared DB; the HMI only polls), so every FC06/FC16 write is treated as an attack. Reads (FC03/FC04) from known PCN hosts are allowed. The attacker (192.168.1.250) is not listed and is dropped at connection time.",
+  "plc_id": "PLC1",
+  "backend": { "host": "192.168.1.10", "port": 502 },
+  "listen": { "host": "0.0.0.0", "port": 502 },
+  "default_deny": true,
+  "rate_limit": { "per_source_per_sec": 20, "burst": 40, "max_conns_per_ip": 4 },
+  "roles": [
+    {
+      "name": "plant_read_only",
+      "sources": [
+        "192.168.1.100",
+        "192.168.1.101",
+        "192.168.1.200",
+        "192.168.1.10",
+        "192.168.1.20",
+        "192.168.1.30",
+        "192.168.1.40",
+        "192.168.1.50",
+        "192.168.1.60"
+      ],
+      "allowed_function_codes": ["read_holding", "read_input"],
+      "allowed_holding_writes": []
+    }
+  ]
+}

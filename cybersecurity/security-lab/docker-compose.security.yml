@@ -1,0 +1,36 @@
+# -----------------------------------------------------------------------------
+# Security-lab overlay for the SWaT twin.
+#
+#   * mounts security-lab/ into the `attacker` container so the attack scripts
+#     are available there, and
+#   * adds the `modbus_fw` firewall in front of PLC1 (listens at 192.168.1.90,
+#     forwards to plc1 192.168.1.10).
+#
+# Use it ALONGSIDE the base compose file, from the repository root:
+#   docker compose -f docker-compose.yml -f security-lab/docker-compose.security.yml up --build -d
+# -----------------------------------------------------------------------------
+services:
+  attacker:
+    volumes:
+      - ./security-lab:/app/security-lab
+
+  modbus_fw:
+    image: iot-simlab-swat:local
+    init: true
+    entrypoint: ["python", "-u", "/app/security-lab/mitigation/modbus_firewall.py"]
+    command:
+      - "--policy"
+      - "/app/security-lab/mitigation/policy.json"
+      - "--listen-host"
+      - "0.0.0.0"
+      - "--listen-port"
+      - "502"
+      - "--backend-host"
+      - "192.168.1.10"
+      - "--backend-port"
+      - "502"
+    volumes:
+      - ./security-lab:/app/security-lab
+    networks:
+      pcn_net:
+        ipv4_address: 192.168.1.90
