@@ -1,0 +1,23 @@
+{
+  "defaultQueueName": null,
+  "description": "Default device profile",
+  "image": null,
+  "name": "SWaT Gateway",
+  "profileData": {
+    "alarms": null,
+    "configuration": {
+      "type": "DEFAULT"
+    },
+    "provisionConfiguration": {
+      "provisionDeviceSecret": null,
+      "type": "DISABLED"
+    },
+    "transportConfiguration": {
+      "type": "DEFAULT"
+    }
+  },
+  "provisionDeviceKey": null,
+  "provisionType": "DISABLED",
+  "transportType": "DEFAULT",
+  "type": "DEFAULT"
+}
