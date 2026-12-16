@@ -76,8 +76,10 @@ Invoke-RestMethod -Uri http://127.0.0.1:8000/api/control -Method Post -ContentTy
 ```
 
 Use the [API reference](../protocols/historian-api.md) for Manual mode,
-actuator commands, Reset, and partial-failure semantics. Only the supplied
-interlocks are automatic; this is not a complete plant operating sequence.
+actuator commands, Reset, and partial-failure semantics. In Auto mode, `PLC4`
+(`P-401`/`UV-401`) and `PLC5` (`P-501`, `MV-501`, `MV-502`) cascade-start from
+`LIT-401 >= 800.0 mm`, allowing `T-401` and `T-301` to drain and engage the
+`PLC1`-`PLC3` interlocks automatically.
 
 ## Choose physics or CSV replay
 

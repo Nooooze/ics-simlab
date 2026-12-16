@@ -248,3 +248,23 @@ def test_auto_interlocks_do_not_override_manual_or_stopped_mode(cluster, mode, r
     )
     nodes["PLC1"].control_step()
     assert store.snapshot()["MV-101"] == 1
+
+
+def test_plc4_and_plc5_auto_cascade_and_interlock(cluster):
+    store, nodes = cluster
+    store.update_tags(
+        {"LIT-401": 1008.0, "FIT-401": 2.5},
+        metadata={"plant_mode": "Auto", "running": "1"},
+    )
+    nodes["PLC4"].control_step()
+    nodes["PLC5"].control_step()
+    state = store.snapshot()
+    assert (state["P-401"], state["UV-401"]) == (2, 2)
+    assert (state["P-501"], state["MV-501"], state["MV-502"]) == (2, 2, 2)
+
+    store.update_tags({"LIT-401": 250.0, "FIT-401": 0.0})
+    nodes["PLC4"].control_step()
+    nodes["PLC5"].control_step()
+    state = store.snapshot()
+    assert (state["P-401"], state["UV-401"]) == (1, 1)
+    assert (state["P-501"], state["MV-501"], state["MV-502"]) == (1, 1, 1)
