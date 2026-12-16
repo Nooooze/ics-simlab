@@ -304,6 +304,13 @@ class PLCNode:
                 changes["MV-201"] = 1
             else:
                 hysteresis(float(level), "MV-201", "LIT-301")
+            flow = self._network_read("PLC1", "FIT-201")
+            if flow is None or float(flow) <= thresholds["FIT-201"]["L"]:
+                changes.update({"P-201": 1, "P-203": 1, "P-205": 1})
+            else:
+                changes["P-201"] = 2 if float(values["AIT-201"]) < 250.0 else 1
+                changes["P-203"] = 2 if float(values["AIT-202"]) > 6.8 else 1
+                changes["P-205"] = 2 if float(values["AIT-203"]) < 350.0 else 1
         elif self.plc_id == "PLC3":
             level = self._network_read("PLC4", "LIT-401")
             if level is None:
@@ -313,6 +320,8 @@ class PLCNode:
                 hysteresis(float(level), "MV-302", "LIT-401")
             if float(values["DPIT-301"]) >= thresholds["DPIT-301"]["H"]:
                 changes["MV-301"] = 2
+            elif float(values["DPIT-301"]) <= thresholds["DPIT-301"]["L"]:
+                changes["MV-301"] = 1
         elif self.plc_id == "PLC4":
             level = float(values["LIT-401"])
             if level >= thresholds["LIT-401"]["L"]:

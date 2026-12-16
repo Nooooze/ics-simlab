@@ -135,6 +135,48 @@ class Plant:
                 "FIT-504": float(nominal["FIT-504"]) if p5 > 0 else 0.0,
                 "FIT-601": backwash,
             }
+
+            def approach(current: float, target: float, step: float) -> float:
+                if abs(target - current) <= step:
+                    return target
+                return current + step if target > current else current - step
+
+            if p1 > 0:
+                updates["AIT-201"] = approach(
+                    float(tags["AIT-201"]),
+                    260.0 if tags["P-201"] == 2 or tags["P-202"] == 2 else 200.0,
+                    2.5,
+                )
+                updates["AIT-202"] = approach(
+                    float(tags["AIT-202"]),
+                    6.75 if tags["P-203"] == 2 or tags["P-204"] == 2 else 7.05,
+                    0.02,
+                )
+                updates["AIT-203"] = approach(
+                    float(tags["AIT-203"]),
+                    360.0 if tags["P-205"] == 2 or tags["P-206"] == 2 else 310.0,
+                    2.0,
+                )
+            if backwash > 0:
+                updates["DPIT-301"] = max(0.95, float(tags["DPIT-301"]) - 2.0)
+            elif p3 > 0:
+                updates["DPIT-301"] = min(45.0, float(tags["DPIT-301"]) + 0.05)
+            if p4 > 0:
+                uv_on = tags["UV-401"] == 2
+                updates["AIT-401"] = approach(float(tags["AIT-401"]), 0.12 if uv_on else 0.55, 0.01)
+                updates["AIT-402"] = approach(float(tags["AIT-402"]), 250.0 if uv_on else 320.0, 1.5)
+            if p5 > 0:
+                updates["PIT-501"] = approach(float(tags["PIT-501"]), 250.0, 15.0)
+                updates["PIT-502"] = approach(float(tags["PIT-502"]), 160.0, 10.0)
+                updates["PIT-503"] = approach(float(tags["PIT-503"]), 240.0, 15.0)
+                updates["AIT-501"] = approach(float(tags["AIT-501"]), float(updates.get("AIT-202", tags["AIT-202"])), 0.02)
+                updates["AIT-502"] = approach(float(tags["AIT-502"]), 210.0, 1.0)
+                updates["AIT-503"] = approach(float(tags["AIT-503"]), 220.0, 1.5)
+                updates["AIT-504"] = approach(float(tags["AIT-504"]), 10.0, 0.2)
+            elif float(tags["PIT-501"]) > 5.0:
+                updates["PIT-501"] = approach(float(tags["PIT-501"]), 2.64, 25.0)
+                updates["PIT-502"] = approach(float(tags["PIT-502"]), 0.0, 20.0)
+                updates["PIT-503"] = approach(float(tags["PIT-503"]), 0.0, 25.0)
             for tank_id, tank in self.graph["storage_tanks"].items():
                 volume = volumes[tank_id]
                 if "level_tag" in tank:
